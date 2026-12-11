@@ -1,50 +1,40 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useRegaDock } from '../context/RegaDockContext';
 import { audioManager } from '../utils/audioManager';
 
 interface FirstWinScreenProps {
   studyPhrase: string;
+  primarySlotLabel: string;
+  secondSlotLabel: string | null;
+  monthlyHours: number;
   onNext: () => void;
 }
 
-export function FirstWinScreen({ studyPhrase, onNext }: FirstWinScreenProps) {
+export function FirstWinScreen({
+  studyPhrase,
+  primarySlotLabel,
+  secondSlotLabel,
+  monthlyHours,
+  onNext,
+}: FirstWinScreenProps) {
   const prefersReduced = useReducedMotion();
-  const [celebrateSeq, setCelebrateSeq] = useState(0);
-
-  const handleCelebrate = useCallback(() => {
-    setCelebrateSeq((c) => c + 1);
-  }, []);
 
   useRegaDock({
     visible: true,
-    expression: 'celebrating',
-    gestureSeq: celebrateSeq,
-    gestureMode: 'bounce',
-    onTap: handleCelebrate,
-    tapLabel: 'Celebrate Day 1 win with Rega',
-    rippleSeq: celebrateSeq,
+    expression: 'smile',
+    gestureSeq: 1,
+    gestureMode: 'nod',
   });
 
   useEffect(() => {
-    audioManager.playVoice('23-win', 'You focused. Your apps stayed blocked.');
+    audioManager.playVoice(
+      '23-win',
+      'Day 1 active. Your focus routine is ready.'
+    );
     return () => {
       audioManager.stopVoice();
     };
-  }, []);
-
-  const confettiPieces = useMemo(() => {
-    return Array.from({ length: 18 }, (_, i) => {
-      const angle = (i / 18) * Math.PI * 2;
-      const dist = 68 + (i % 3) * 26;
-      return {
-        id: i,
-        dx: Math.cos(angle) * dist,
-        dy: Math.sin(angle) * dist - 18,
-        color: i % 3 === 0 ? '#7ED957' : i % 3 === 1 ? '#DDF7D0' : '#4F9A3C',
-        size: i % 2 === 0 ? 7 : 5,
-      };
-    });
   }, []);
 
   return (
@@ -52,58 +42,62 @@ export function FirstWinScreen({ studyPhrase, onNext }: FirstWinScreenProps) {
       <div className="story-screen-body">
         <div className="story-header-center">
           <h1 className="headline-lg">
-            You focused. <span className="accent-green">Your apps stayed blocked.</span>
+            Day 1 active. Your{' '}
+            <span className="accent-green">focus routine is ready.</span>
           </h1>
-          <p className="subline">First win banked toward {studyPhrase}.</p>
+          <p className="subline">
+            Distracting apps stay blocked automatically during your scheduled slots
+            for {studyPhrase}.
+          </p>
         </div>
 
-        <div className="first-win-stage">
-          {/* Light confetti burst (skipped under prefers-reduced-motion) */}
-          {!prefersReduced
-            ? confettiPieces.map((piece) => (
-                <motion.span
-                  key={`${celebrateSeq}-${piece.id}`}
-                  className="confetti-dot"
-                  style={{
-                    width: piece.size,
-                    height: piece.size,
-                    background: piece.color,
-                  }}
-                  initial={{ x: 0, y: 0, opacity: 0.95, scale: 0.5 }}
-                  animate={{
-                    x: piece.dx,
-                    y: piece.dy,
-                    opacity: 0,
-                    scale: 1,
-                  }}
-                  transition={{ duration: 1.15, ease: 'easeOut' }}
-                  aria-hidden="true"
-                />
-              ))
-            : null}
+        <motion.div
+          className="streak-ready-card"
+          initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: prefersReduced ? 0 : 0.28, ease: 'easeOut' }}
+        >
+          <div className="streak-ready-status-pill">
+            <span className="streak-ready-dot" aria-hidden="true" />
+            <span>Active Streak • Day 1 Ready</span>
+          </div>
 
-          <motion.button
-            type="button"
-            className="day1-win-badge"
-            onClick={() => setCelebrateSeq((c) => c + 1)}
-            initial={prefersReduced ? false : { scale: 0.82, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : { type: 'spring', stiffness: 400, damping: 20 }
-            }
-            aria-label="Tap Day 1 badge to celebrate"
-          >
-            <span className="day1-badge-ring" aria-hidden="true">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#7ED957" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 16.8 6.2 19.9l1.1-6.5L2.6 8.8l6.5-.9L12 2z" />
-              </svg>
-            </span>
-            <span className="day1-badge-title">Day 1 Badge</span>
-            <span className="day1-badge-sub">Focus streak active • Tap to celebrate</span>
-          </motion.button>
-        </div>
+          <div className="streak-ready-rows">
+            <div className="streak-ready-row">
+              <span className="streak-ready-check" aria-hidden="true">
+                ✓
+              </span>
+              <div className="streak-ready-row-copy">
+                <span className="streak-ready-row-label">Primary study slot</span>
+                <strong className="streak-ready-row-val">{primarySlotLabel}</strong>
+              </div>
+            </div>
+
+            {secondSlotLabel ? (
+              <div className="streak-ready-row">
+                <span className="streak-ready-check" aria-hidden="true">
+                  ✓
+                </span>
+                <div className="streak-ready-row-copy">
+                  <span className="streak-ready-row-label">Second study slot</span>
+                  <strong className="streak-ready-row-val">{secondSlotLabel}</strong>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="streak-ready-row">
+              <span className="streak-ready-check" aria-hidden="true">
+                ✓
+              </span>
+              <div className="streak-ready-row-copy">
+                <span className="streak-ready-row-label">Monthly protection</span>
+                <strong className="streak-ready-row-val">
+                  About {monthlyHours} hrs / month shielded
+                </strong>
+              </div>
+            </div>
+          </div>
+        </motion.div>
       </div>
 
       <div className="screen-footer">

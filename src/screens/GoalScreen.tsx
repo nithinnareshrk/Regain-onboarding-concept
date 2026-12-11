@@ -131,7 +131,7 @@ export function GoalScreen({
                 className={`goal-stop-btn ${selected ? 'goal-stop-btn--selected' : ''}`}
                 onClick={() => commitGoal(hours)}
               >
-                {hours} hr
+                {hours} hrs
               </button>
             );
           })}

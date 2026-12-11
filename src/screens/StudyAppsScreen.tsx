@@ -17,9 +17,9 @@ interface StudyAppsScreenProps {
   onNext: () => void;
 }
 
-const QUESTION = 'Which apps help you study?';
-const DEFAULT_REACTION = "Good to know. I won't block what you study with.";
-const YOUTUBE_LECTURES_PRO_ONCE =
+export const STUDY_APPS_QUESTION = 'Which apps help you study?';
+export const STUDY_APPS_REACTION = "Good to know. I won't block what you study with.";
+export const YOUTUBE_LECTURES_PRO_ONCE =
   'Lectures on YouTube, got it. With Pro, I can keep just the lecture videos open.';
 
 export function StudyAppsScreen({
@@ -32,7 +32,7 @@ export function StudyAppsScreen({
   const [gestureSeq, setGestureSeq] = useState(0);
   const [gestureMode, setGestureMode] = useState<RegaGestureMode>('nod');
   const [bubbleText, setBubbleText] = useState<string | null>(() =>
-    selectedStudyApps.length > 0 ? DEFAULT_REACTION : null
+    selectedStudyApps.length > 0 ? STUDY_APPS_REACTION : null
   );
 
   const hasSelection = selectedStudyApps.length > 0;
@@ -63,15 +63,15 @@ export function StudyAppsScreen({
       return;
     }
 
-    setBubbleText(DEFAULT_REACTION);
+    setBubbleText(STUDY_APPS_REACTION);
     if (isSelecting) {
-      audioManager.speakTTS(DEFAULT_REACTION);
+      audioManager.speakTTS(STUDY_APPS_REACTION);
     }
   };
 
   return (
     <QuestionStageLayout
-      question={QUESTION}
+      question={STUDY_APPS_QUESTION}
       hint="Select all that apply"
       regaExpression={expression}
       regaBubbleText={hasSelection ? bubbleText : null}
@@ -80,7 +80,7 @@ export function StudyAppsScreen({
       continueDisabled={!hasSelection}
       onContinue={onNext}
     >
-      <div className="options-list" role="group" aria-label={QUESTION}>
+      <div className="options-list" role="group" aria-label={STUDY_APPS_QUESTION}>
         {STUDY_APP_OPTIONS.map((option) => (
           <OptionCard
             key={option.id}

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRegaDock } from '../context/RegaDockContext';
-import type { GoalHours } from '../types/onboarding';
-
 interface FocusTimerScreenProps {
-  selectedGoal: GoalHours | null;
+  plannedDailyHours: 2 | 4;
   onNext: () => void;
 }
 
@@ -19,7 +17,7 @@ function formatTime(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export function FocusTimerScreen({ selectedGoal, onNext }: FocusTimerScreenProps) {
+export function FocusTimerScreen({ plannedDailyHours, onNext }: FocusTimerScreenProps) {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -113,9 +111,9 @@ export function FocusTimerScreen({ selectedGoal, onNext }: FocusTimerScreenProps
             <span className="timer-digits" aria-live="off">
               {formatTime(displayedSeconds)}
             </span>
-            {selectedGoal ? (
-              <span className="timer-goal-tag">Goal: {selectedGoal} hr / day</span>
-            ) : null}
+            <span className="timer-goal-tag">
+              Routine: {plannedDailyHours} hrs / day
+            </span>
           </div>
         </div>
 

@@ -13,6 +13,7 @@ interface LockAppsScreenProps {
   distractions: DistractionId[];
   studyApps: StudyAppId[];
   isNonSchool: boolean;
+  isSchool: boolean;
   onNext: () => void;
 }
 
@@ -20,11 +21,10 @@ export function LockAppsScreen({
   distractions,
   studyApps,
   isNonSchool,
+  isSchool,
   onNext,
 }: LockAppsScreenProps) {
   const prefersReduced = useReducedMotion();
-  const items: DistractionId[] =
-    distractions.length > 0 ? distractions : ['shorts', 'notifications'];
 
   const youtubeIsStudyApp = isNonSchool && studyApps.includes('youtube_lectures');
 
@@ -49,7 +49,7 @@ export function LockAppsScreen({
     triggerLockTapHaptic();
   };
 
-  const requiredIds = items.filter(
+  const requiredIds = distractions.filter(
     (id) => !(id === 'youtube' && youtubeIsStudyApp)
   );
   const lockedRequiredCount = requiredIds.filter((id) =>
@@ -72,17 +72,20 @@ export function LockAppsScreen({
             Lock your <span className="accent-green">distractions</span>
           </h1>
           <p className="subline">
-            {requiredIds.length > 0
+            {distractions.length === 0
+              ? 'You can add apps to block anytime in Regain.'
+              : requiredIds.length > 0
               ? `Tap each one to test locking (${lockedRequiredCount} of ${requiredIds.length} locked)`
               : 'YouTube lectures stay allowed — tap below if you want to lock all of YouTube'}
           </p>
         </div>
 
         <div className="lock-tiles-grid" role="group" aria-label="Tap each distraction to lock">
-          {items.map((id) => {
+          {distractions.map((id) => {
             const label = DISTRACTION_OPTIONS.find((d) => d.id === id)?.label ?? id;
             const locked = lockedIds.includes(id);
-            const showYouTubeProTag = isNonSchool && id === 'youtube';
+            const showYouTubeProTag =
+              (isNonSchool || isSchool) && id === 'youtube';
             const isAllowedState =
               id === 'youtube' && youtubeIsStudyApp && !locked;
 

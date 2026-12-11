@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { DottedCalendar } from '../components/DottedCalendar';
 import { useRegaDock } from '../context/RegaDockContext';
@@ -30,6 +30,7 @@ export function Fear1Screen({ screenTime, onNext }: Fear1ScreenProps) {
   const holdingRef = useRef<boolean>(false);
   const progressRef = useRef<number>(prefersReduced ? 1 : 0);
   const heartbeatFiredRef = useRef<boolean>(false);
+  const frameRef = useRef<number | null>(null);
 
   useEffect(() => {
     const spokenLine = isUnder3
@@ -45,63 +46,38 @@ export function Fear1Screen({ screenTime, onNext }: Fear1ScreenProps) {
     return () => {
       audioManager.stopVoice();
     };
-  }, [isUnder3]);
+  }, [estimate.phrase, isUnder3]);
 
-  useEffect(() => {
-    if (prefersReduced) {
-      progressRef.current = 1;
-      setProgress(1);
-      return;
-    }
-
-    let rafId: number | null = null;
+  const playFill = useCallback((initialProgress: number) => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    progressRef.current = initialProgress;
+    setProgress(initialProgress);
     let lastTime = performance.now();
 
     const step = (now: number) => {
-      const dt = now - lastTime;
+      const speed = holdingRef.current ? FAST_FORWARD_MULTIPLIER : 1;
+      const next = Math.min(1, progressRef.current + (now - lastTime) * speed / NORMAL_FILL_DURATION_MS);
       lastTime = now;
-
-      if (progressRef.current < 1) {
-        const speed = holdingRef.current ? FAST_FORWARD_MULTIPLIER : 1;
-        const next = Math.min(1, progressRef.current + (dt * speed) / NORMAL_FILL_DURATION_MS);
-        progressRef.current = next;
-        setProgress(next);
-      }
-
-      if (progressRef.current < 1) {
-        rafId = requestAnimationFrame(step);
-      }
+      progressRef.current = next;
+      setProgress(next);
+      frameRef.current = next < 1 ? requestAnimationFrame(step) : null;
     };
 
-    rafId = requestAnimationFrame(step);
+    frameRef.current = initialProgress < 1 ? requestAnimationFrame(step) : null;
+  }, []);
 
+  useEffect(() => {
+    playFill(prefersReduced ? 1 : 0);
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
-  }, [prefersReduced]);
+  }, [playFill, prefersReduced]);
 
   const startHold = () => {
+    if (prefersReduced) return;
     holdingRef.current = true;
     setHolding(true);
-
-    // If fill already finished and student presses & holds, replay fast-forward smoothly
-    if (!prefersReduced && progressRef.current >= 1) {
-      progressRef.current = 0.08;
-      setProgress(0.08);
-      let lastTime = performance.now();
-      const replayTick = (now: number) => {
-        const dt = now - lastTime;
-        lastTime = now;
-        const speed = holdingRef.current ? FAST_FORWARD_MULTIPLIER : 1.4;
-        const next = Math.min(1, progressRef.current + (dt * speed) / NORMAL_FILL_DURATION_MS);
-        progressRef.current = next;
-        setProgress(next);
-        if (next < 1) {
-          requestAnimationFrame(replayTick);
-        }
-      };
-      requestAnimationFrame(replayTick);
-    }
+    if (progressRef.current >= 1) playFill(0.08);
   };
 
   const endHold = () => {
@@ -111,16 +87,6 @@ export function Fear1Screen({ screenTime, onNext }: Fear1ScreenProps) {
 
   const eased = 1 - Math.pow(1 - progress, 2.2);
   const currentCalendarMonths = estimate.calendarMonths * eased;
-  const currentNumeric = estimate.targetNumber * eased;
-
-  const formattedCount = estimate.hasDecimal
-    ? (Math.max(0.5, Math.round(currentNumeric * 2) / 2)).toFixed(1).replace(/\.0$/, '')
-    : String(Math.max(1, Math.round(currentNumeric)));
-
-  const displayPhrase = `${estimate.qualifier} ${formattedCount} ${
-    formattedCount === '1' && estimate.qualifier === 'about' ? 'month' : estimate.unit
-  }`;
-
   return (
     <div className="screen-container">
       <div className="story-screen-body">
@@ -136,7 +102,7 @@ export function Fear1Screen({ screenTime, onNext }: Fear1ScreenProps) {
           ) : (
             <>
               <h1 className="headline-lg">
-                That&apos;s <span className="accent-red">{displayPhrase}</span> of study time,
+                That&apos;s <span className="accent-red">{estimate.phrase}</span> of study time,
                 every year.
               </h1>
               <p className="subline">Your phone is quietly taking it.</p>
@@ -153,9 +119,11 @@ export function Fear1Screen({ screenTime, onNext }: Fear1ScreenProps) {
           onPointerCancel={endHold}
           onKeyDown={(e) => {
             if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+              e.preventDefault();
               startHold();
             }
           }}
+          onBlur={endHold}
           onKeyUp={(e) => {
             if (e.key === ' ' || e.key === 'Enter') {
               endHold();

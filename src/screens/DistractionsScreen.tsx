@@ -13,9 +13,11 @@ import { audioManager } from '../utils/audioManager';
 interface DistractionsScreenProps {
   selectedDistractions: DistractionId[];
   studyApps: StudyAppId[];
+  isSchool: boolean;
   proLineAlreadyShown: boolean;
-  onToggleDistraction: (item: DistractionId) => void;
+  onToggleDistraction: (item: DistractionId | 'none') => void;
   onMarkProLineShown: () => void;
+  noneSelected: boolean;
   onNext: () => void;
 }
 
@@ -26,9 +28,11 @@ const YOUTUBE_OVERLAP_PRO_ONCE =
 export function DistractionsScreen({
   selectedDistractions,
   studyApps,
+  isSchool,
   proLineAlreadyShown,
   onToggleDistraction,
   onMarkProLineShown,
+  noneSelected,
   onNext,
 }: DistractionsScreenProps) {
   const [gestureSeq, setGestureSeq] = useState(0);
@@ -36,23 +40,28 @@ export function DistractionsScreen({
   const [expression, setExpression] = useState<RegaBaseExpression>('listening');
   const [bubbleText, setBubbleText] = useState<string | null>(null);
 
-  const hasYouTubeStudy = studyApps.includes('youtube_lectures');
+  // School exams (class10/11/12) always get the YouTube Pro pill & say-once line when selecting YouTube videos;
+  // self-study exams get it when studyApps includes YouTube lectures.
+  const eligibleForYouTubePro =
+    isSchool || studyApps.includes('youtube_lectures');
 
-  const handleToggle = (id: DistractionId) => {
-    const isSelecting = !selectedDistractions.includes(id);
-    onToggleDistraction(id);
-
+  const triggerGesture = () => {
     setGestureSeq((prev) => {
       const next = prev + 1;
       setGestureMode(next % 2 === 1 ? 'nod' : 'tilt');
       return next;
     });
+  };
 
-    // Only if student selects "YouTube videos" AND studyApps includes YouTube lectures, say Pro line ONCE
+  const handleToggle = (id: DistractionId) => {
+    const isSelecting = !selectedDistractions.includes(id);
+    onToggleDistraction(id);
+    triggerGesture();
+
     if (
       id === 'youtube' &&
       isSelecting &&
-      hasYouTubeStudy &&
+      eligibleForYouTubePro &&
       !proLineAlreadyShown
     ) {
       onMarkProLineShown();
@@ -80,14 +89,14 @@ export function DistractionsScreen({
       regaBubbleText={bubbleText}
       regaGestureSeq={gestureSeq}
       regaGestureMode={gestureMode}
-      continueDisabled={selectedDistractions.length === 0}
+      continueDisabled={selectedDistractions.length === 0 && !noneSelected}
       onContinue={onNext}
     >
       <div className="options-list" role="group" aria-label={QUESTION}>
         {DISTRACTION_OPTIONS.map((option) => {
           const isSelected = selectedDistractions.includes(option.id);
           const showProPill =
-            option.id === 'youtube' && hasYouTubeStudy && isSelected;
+            option.id === 'youtube' && eligibleForYouTubePro && isSelected;
 
           return (
             <OptionCard
@@ -100,6 +109,17 @@ export function DistractionsScreen({
             />
           );
         })}
+        <OptionCard
+          label="None"
+          variant="multi"
+          selected={noneSelected}
+          onSelect={() => {
+            onToggleDistraction('none');
+            triggerGesture();
+            setBubbleText(null);
+            setExpression('listening');
+          }}
+        />
       </div>
     </QuestionStageLayout>
   );
