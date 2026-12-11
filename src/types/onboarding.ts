@@ -766,8 +766,7 @@ export type ScreenId =
  * Computes the active ordered screen sequence based on the student's branch choices:
  * - 'exam' is skipped when examPreparing === 'no'
  * - 'exam-stats' appears after 'exam' for class10, class11, class12, neet, jee, upsc (skipped for 'other' and no-exam)
- * - 'study-apps' appears after 'exam-stats' (or directly after 'exam' for 'other') and BEFORE 'distractions'
- *   only when exam is neet, jee, upsc, or other
+ * - 'study-apps' is standalone for 'other'; supported non-school exams collect study apps on 'distractions'
  * - 'fear-2' is skipped when screenTime === 'under3'
  */
 export function getActiveScreens(state: OnboardingState): ScreenId[] {
@@ -778,7 +777,7 @@ export function getActiveScreens(state: OnboardingState): ScreenId[] {
     if (hasExamStatsScreen(state.examPreparing, state.exam)) {
       flow.push('exam-stats');
     }
-    if (isNonSchoolExam(state.examPreparing, state.exam)) {
+    if (state.exam === 'other' && isNonSchoolExam(state.examPreparing, state.exam)) {
       flow.push('study-apps');
     }
   }

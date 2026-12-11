@@ -464,6 +464,11 @@ function OnboardingFrameShell() {
             proLineAlreadyShown={answers.proLinesShown.distractionsYouTube}
             onToggleDistraction={handleToggleDistraction}
             onMarkProLineShown={handleMarkDistractionsProShown}
+            studyAppPicker={isNonSchool && answers.exam !== 'other' ? {
+              proLineAlreadyShown: answers.proLinesShown.studyAppsYouTube,
+              onToggle: handleToggleStudyApp,
+              onMarkProLineShown: handleMarkStudyAppsProShown,
+            } : undefined}
             onNext={goNext}
           />
         );
@@ -484,7 +489,7 @@ function OnboardingFrameShell() {
           />
         );
       case 'fear-1':
-        return <Fear1Screen exam={answers.exam} screenTime={answers.screenTime} onNext={goNext} />;
+        return <Fear1Screen screenTime={answers.screenTime} onNext={goNext} />;
       case 'fear-2':
         return (
           <Fear2Screen

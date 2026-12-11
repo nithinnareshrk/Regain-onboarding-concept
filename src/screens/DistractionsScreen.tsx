@@ -4,11 +4,13 @@ import { QuestionStageLayout } from '../components/QuestionStageLayout';
 import type { RegaGestureMode } from '../components/RegaAvatar';
 import {
   DISTRACTION_OPTIONS,
+  STUDY_APP_OPTIONS,
   type DistractionId,
   type RegaBaseExpression,
   type StudyAppId,
 } from '../types/onboarding';
 import { audioManager } from '../utils/audioManager';
+import { STUDY_APPS_QUESTION, STUDY_APPS_REACTION, YOUTUBE_LECTURES_PRO_ONCE } from './StudyAppsScreen';
 
 interface DistractionsScreenProps {
   selectedDistractions: DistractionId[];
@@ -17,6 +19,11 @@ interface DistractionsScreenProps {
   proLineAlreadyShown: boolean;
   onToggleDistraction: (item: DistractionId) => void;
   onMarkProLineShown: () => void;
+  studyAppPicker?: {
+    proLineAlreadyShown: boolean;
+    onToggle: (app: StudyAppId) => void;
+    onMarkProLineShown: () => void;
+  };
   onNext: () => void;
 }
 
@@ -31,6 +38,7 @@ export function DistractionsScreen({
   proLineAlreadyShown,
   onToggleDistraction,
   onMarkProLineShown,
+  studyAppPicker,
   onNext,
 }: DistractionsScreenProps) {
   const [gestureSeq, setGestureSeq] = useState(0);
@@ -43,15 +51,33 @@ export function DistractionsScreen({
   const eligibleForYouTubePro =
     isSchool || studyApps.includes('youtube_lectures');
 
-  const handleToggle = (id: DistractionId) => {
-    const isSelecting = !selectedDistractions.includes(id);
-    onToggleDistraction(id);
-
+  const triggerGesture = () => {
     setGestureSeq((prev) => {
       const next = prev + 1;
       setGestureMode(next % 2 === 1 ? 'nod' : 'tilt');
       return next;
     });
+  };
+
+  const handleToggleStudyApp = (id: StudyAppId) => {
+    if (!studyAppPicker) return;
+    const isSelecting = !studyApps.includes(id);
+    studyAppPicker.onToggle(id);
+    triggerGesture();
+
+    const isEmpty = !isSelecting && studyApps.length === 1;
+    const showProLine = id === 'youtube_lectures' && isSelecting && !studyAppPicker.proLineAlreadyShown;
+    if (showProLine) studyAppPicker.onMarkProLineShown();
+    const reaction = showProLine ? YOUTUBE_LECTURES_PRO_ONCE : STUDY_APPS_REACTION;
+    setExpression(isEmpty ? 'listening' : 'smile');
+    setBubbleText(isEmpty ? null : reaction);
+    if (isSelecting) audioManager.speakTTS(reaction);
+  };
+
+  const handleToggle = (id: DistractionId) => {
+    const isSelecting = !selectedDistractions.includes(id);
+    onToggleDistraction(id);
+    triggerGesture();
 
     if (
       id === 'youtube' &&
@@ -78,16 +104,31 @@ export function DistractionsScreen({
 
   return (
     <QuestionStageLayout
-      question={QUESTION}
+      question={studyAppPicker ? 'Which apps help or distract you?' : QUESTION}
       hint="Select all that apply"
       regaExpression={expression}
       regaBubbleText={bubbleText}
       regaGestureSeq={gestureSeq}
       regaGestureMode={gestureMode}
-      continueDisabled={selectedDistractions.length === 0}
+      continueDisabled={selectedDistractions.length === 0 || (Boolean(studyAppPicker) && studyApps.length === 0)}
       onContinue={onNext}
     >
+      {studyAppPicker && (
+        <div className="options-list" role="group" aria-labelledby="study-apps-question">
+          <h2 id="study-apps-question" className="paired-question-heading">{STUDY_APPS_QUESTION}</h2>
+          {STUDY_APP_OPTIONS.map((option) => (
+            <OptionCard
+              key={option.id}
+              label={option.label}
+              variant="multi"
+              selected={studyApps.includes(option.id)}
+              onSelect={() => handleToggleStudyApp(option.id)}
+            />
+          ))}
+        </div>
+      )}
       <div className="options-list" role="group" aria-label={QUESTION}>
+        {studyAppPicker && <h2 className="paired-question-heading">{QUESTION}</h2>}
         {DISTRACTION_OPTIONS.map((option) => {
           const isSelected = selectedDistractions.includes(option.id);
           const showProPill =

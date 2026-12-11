@@ -1,79 +1,157 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { IndiaDotMap } from '../components/IndiaDotMap';
-import { StoryContinue } from '../components/StoryContinue';
+import { DottedCalendar } from '../components/DottedCalendar';
 import { useRegaDock } from '../context/RegaDockContext';
-import { getBoardComparison } from '../data/examStats';
-import { SCREEN_TIME_INSIGHT_MAP, type ExamId, type ScreenTimeId } from '../types/onboarding';
+import { SCREEN_TIME_INSIGHT_MAP, type ScreenTimeId } from '../types/onboarding';
+import { audioManager } from '../utils/audioManager';
+import { triggerConcernHeartbeat } from '../utils/haptics';
 
 interface Fear1ScreenProps {
-  exam: ExamId | null;
   screenTime: ScreenTimeId | null;
   onNext: () => void;
 }
 
-export function Fear1Screen({ exam, screenTime, onNext }: Fear1ScreenProps) {
-  const reducedMotion = useReducedMotion();
-  const [stage, setStage] = useState(0);
-  const { board, stats, subsetPercent } = getBoardComparison(exam);
-  const screenTimeEstimate = SCREEN_TIME_INSIGHT_MAP[screenTime ?? '3to6'];
-  const shownStage = reducedMotion ? 3 : stage;
+const NORMAL_FILL_DURATION_MS = 3600;
+const FAST_FORWARD_MULTIPLIER = 4.5;
 
-  useRegaDock({ visible: true, expression: 'concerned' });
+export function Fear1Screen({ screenTime, onNext }: Fear1ScreenProps) {
+  const prefersReduced = useReducedMotion();
+  const effectiveBand: ScreenTimeId = screenTime ?? '3to6';
+  const isUnder3 = effectiveBand === 'under3';
+  const estimate = SCREEN_TIME_INSIGHT_MAP[effectiveBand];
+
+  useRegaDock({
+    visible: true,
+    expression: isUnder3 ? 'smile' : 'concerned',
+  });
+
+  const [progress, setProgress] = useState<number>(prefersReduced ? 1 : 0);
+  const [holding, setHolding] = useState<boolean>(false);
+  const holdingRef = useRef<boolean>(false);
+  const progressRef = useRef<number>(prefersReduced ? 1 : 0);
+  const heartbeatFiredRef = useRef<boolean>(false);
+  const frameRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (reducedMotion) return;
-    const timers = [450, 1650, 3000].map((delay, index) =>
-      window.setTimeout(() => setStage(index + 1), delay)
-    );
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [reducedMotion]);
+    const spokenLine = isUnder3
+      ? "That's about 1 month of study time a year. Let's protect it."
+      : `That's ${estimate.phrase} of study time, every year. Your phone is quietly taking it.`;
+    audioManager.playVoice('08-concern', spokenLine);
 
+    if (!isUnder3 && !heartbeatFiredRef.current) {
+      heartbeatFiredRef.current = true;
+      triggerConcernHeartbeat();
+    }
+
+    return () => {
+      audioManager.stopVoice();
+    };
+  }, [estimate.phrase, isUnder3]);
+
+  const playFill = useCallback((initialProgress: number) => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    progressRef.current = initialProgress;
+    setProgress(initialProgress);
+    let lastTime = performance.now();
+
+    const step = (now: number) => {
+      const speed = holdingRef.current ? FAST_FORWARD_MULTIPLIER : 1;
+      const next = Math.min(1, progressRef.current + (now - lastTime) * speed / NORMAL_FILL_DURATION_MS);
+      lastTime = now;
+      progressRef.current = next;
+      setProgress(next);
+      frameRef.current = next < 1 ? requestAnimationFrame(step) : null;
+    };
+
+    frameRef.current = initialProgress < 1 ? requestAnimationFrame(step) : null;
+  }, []);
+
+  useEffect(() => {
+    playFill(prefersReduced ? 1 : 0);
+    return () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    };
+  }, [playFill, prefersReduced]);
+
+  const startHold = () => {
+    if (prefersReduced) return;
+    holdingRef.current = true;
+    setHolding(true);
+    if (progressRef.current >= 1) playFill(0.08);
+  };
+
+  const endHold = () => {
+    holdingRef.current = false;
+    setHolding(false);
+  };
+
+  const eased = 1 - Math.pow(1 - progress, 2.2);
+  const currentCalendarMonths = estimate.calendarMonths * eased;
   return (
     <div className="screen-container">
-      <div className="story-screen-body india-story-body">
+      <div className="story-screen-body">
         <div className="story-header-center">
-          <h1 className="headline-lg">Students across India <span className="accent-green">prepare for boards.</span></h1>
-          <p className="subline">An approximate Class {board === 'class10' ? '10' : '12'} board results comparison.</p>
+          {isUnder3 ? (
+            <>
+              <h1 className="headline-lg">
+                That&apos;s <span className="accent-green">about 1 month</span> of study time a
+                year.
+              </h1>
+              <p className="subline">Let&apos;s protect it.</p>
+            </>
+          ) : (
+            <>
+              <h1 className="headline-lg">
+                That&apos;s <span className="accent-red">{estimate.phrase}</span> of study time,
+                every year.
+              </h1>
+              <p className="subline">Your phone is quietly taking it.</p>
+            </>
+          )}
         </div>
-        <IndiaDotMap mode={shownStage >= 2 ? 'subset' : 'cohort'} subsetPercent={subsetPercent} />
-        <div className="india-map-stats">
-          <p className="india-map-callout" data-visible={shownStage >= 1} aria-hidden={shownStage < 1}>
-            <CohortCounter total={stats.totalStudents} animate={shownStage === 1} /> students took the exam
-          </p>
-          <p className="india-map-callout" data-visible={shownStage >= 2} aria-hidden={shownStage < 2}>
-            <strong>{stats.outcomeFigure}</strong> scored 95% or higher
-          </p>
-        </div>
-        <p className="india-map-focus-note">Your phone time adds up to {screenTimeEstimate.phrase} a year.</p>
+
+        <button
+          type="button"
+          className={`calendar-hold-surface ${holding ? 'calendar-hold-surface--active' : ''}`}
+          onPointerDown={startHold}
+          onPointerUp={endHold}
+          onPointerLeave={endHold}
+          onPointerCancel={endHold}
+          onKeyDown={(e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+              e.preventDefault();
+              startHold();
+            }
+          }}
+          onBlur={endHold}
+          onKeyUp={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              endHold();
+            }
+          }}
+          aria-label="Press and hold calendar to fast-forward months filling"
+        >
+          <DottedCalendar
+            filledMonths={currentCalendarMonths}
+            variant="frame"
+            width={232}
+            height={248}
+          />
+          <span className="hold-pill-hint">
+            {holding
+              ? 'Fast-forwarding...'
+              : progress < 1
+              ? 'Press & hold to fast-forward'
+              : 'Filled — press & hold to replay'}
+          </span>
+        </button>
       </div>
-      <StoryContinue ready={shownStage >= 3} onNext={onNext} />
+
+      <div className="screen-footer">
+        <button type="button" className="btn-primary" onClick={onNext}>
+          Continue
+        </button>
+      </div>
     </div>
-  );
-}
-
-function CohortCounter({ total, animate }: { total: string; animate: boolean }) {
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    if (!animate) return;
-    const start = performance.now();
-    let frameId = requestAnimationFrame(function count(now) {
-      const elapsed = Math.min(1, (now - start) / 1160);
-      setProgress(1 - (1 - elapsed) ** 2.4);
-      if (elapsed < 1) frameId = requestAnimationFrame(count);
-    });
-    return () => cancelAnimationFrame(frameId);
-  }, [animate]);
-
-  const target = Number.parseFloat(total);
-  const current = (target * progress).toFixed(Number.isInteger(target) ? 0 : 1);
-  return (
-    <strong className="india-map-counter">
-      <span className="india-map-counter-label">{total}</span>
-      <span className="india-map-counter-value" aria-hidden="true">
-        {animate ? `${current} lakh` : total}
-      </span>
-    </strong>
   );
 }

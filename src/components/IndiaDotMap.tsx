@@ -18,18 +18,21 @@ const SUBSET_ORDER = DOTS.map(({ x, y }, index) => ({
 interface IndiaDotMapProps {
   mode: 'cohort' | 'subset' | 'peers';
   subsetPercent: number;
+  secondaryPercent?: number;
   beaconVisible?: boolean;
 }
 
 export const IndiaDotMap = memo(function IndiaDotMap({
   mode,
   subsetPercent,
+  secondaryPercent = 0,
   beaconVisible = false,
 }: IndiaDotMapProps) {
   const glowId = useId();
-  const highlighted = new Set(
-    SUBSET_ORDER.slice(0, Math.round(DOTS.length * subsetPercent / 100)).map(({ index }) => index)
-  );
+  const primaryCount = Math.round(DOTS.length * subsetPercent / 100);
+  const totalCount = Math.round(DOTS.length * (subsetPercent + secondaryPercent) / 100);
+  const highlighted = new Set(SUBSET_ORDER.slice(0, primaryCount).map(({ index }) => index));
+  const secondary = new Set(SUBSET_ORDER.slice(primaryCount, totalCount).map(({ index }) => index));
 
   return (
     <svg
@@ -53,7 +56,9 @@ export const IndiaDotMap = memo(function IndiaDotMap({
           return (
             <circle
               key={index}
-              className={selected ? 'india-map-dot india-map-dot--subset' : 'india-map-dot'}
+              className={`india-map-dot${selected ? ' india-map-dot--subset' : ''}${
+                secondary.has(index) ? ' india-map-dot--secondary' : ''
+              }`}
               cx={x}
               cy={y}
               r={selected ? 0.32 : 0.27}
