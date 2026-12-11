@@ -215,16 +215,13 @@ function OnboardingFrameShell() {
     []
   );
 
-  const handleToggleDistraction = useCallback((item: DistractionId | 'none') => {
+  const handleToggleDistraction = useCallback((item: DistractionId) => {
     setAnswers((prev) => {
-      if (item === 'none') {
-        return { ...prev, distractions: [], noDistractions: !prev.noDistractions };
-      }
       const exists = prev.distractions.includes(item);
       const distractions = exists
         ? prev.distractions.filter((d) => d !== item)
         : [...prev.distractions, item];
-      return { ...prev, distractions, noDistractions: false };
+      return { ...prev, distractions };
     });
   }, []);
 
@@ -251,16 +248,6 @@ function OnboardingFrameShell() {
       proLinesShown: {
         ...prev.proLinesShown,
         studyAppsYouTube: true,
-      },
-    }));
-  }, []);
-
-  const handleMarkDistractionsProShown = useCallback(() => {
-    setAnswers((prev) => ({
-      ...prev,
-      proLinesShown: {
-        ...prev.proLinesShown,
-        distractionsYouTube: true,
       },
     }));
   }, []);
@@ -460,12 +447,7 @@ function OnboardingFrameShell() {
         return (
           <DistractionsScreen
             selectedDistractions={answers.distractions}
-            studyApps={answers.studyApps}
-            isSchool={isSchool}
-            proLineAlreadyShown={answers.proLinesShown.distractionsYouTube}
             onToggleDistraction={handleToggleDistraction}
-            onMarkProLineShown={handleMarkDistractionsProShown}
-            noneSelected={answers.noDistractions}
             onNext={goNext}
           />
         );

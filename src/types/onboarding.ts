@@ -83,7 +83,6 @@ export interface PermissionsState {
 
 export interface ProLinesShownState {
   studyAppsYouTube: boolean;
-  distractionsYouTube: boolean;
 }
 
 export interface OnboardingState {
@@ -92,7 +91,6 @@ export interface OnboardingState {
   exam: ExamId | null;
   customExamLabel: string | null;
   distractions: DistractionId[];
-  noDistractions: boolean;
   studyApps: StudyAppId[];
   proLinesShown: ProLinesShownState;
   screenTime: ScreenTimeId | null;
@@ -113,11 +111,9 @@ export const INITIAL_ONBOARDING_STATE: OnboardingState = {
   exam: null,
   customExamLabel: null,
   distractions: [],
-  noDistractions: false,
   studyApps: [],
   proLinesShown: {
     studyAppsYouTube: false,
-    distractionsYouTube: false,
   },
   screenTime: null,
   peak: [],
@@ -134,13 +130,6 @@ export const INITIAL_ONBOARDING_STATE: OnboardingState = {
   },
   permissionsDeferred: false,
 };
-
-export function hasExamStatsScreen(
-  examPreparing: ExamPreparingChoice | null,
-  exam: ExamId | null
-): boolean {
-  return examPreparing !== 'no' && exam !== 'other';
-}
 
 export function isNonSchoolExam(
   examPreparing: ExamPreparingChoice | null,
@@ -792,21 +781,19 @@ export type ScreenId =
 /**
  * Computes the active ordered screen sequence based on the student's branch choices:
  * - 'exam' is skipped when examPreparing === 'no'
- * - 'exam-stats' appears after 'exam' for class10, class11, class12, neet, jee, upsc (skipped for 'other' and no-exam)
- * - 'study-apps' and 'distractions' are consecutive steps on every path
+ * - 'exam-stats' follows 'exam' on exam paths, with a general prep map for 'other'
+ * - 'study-apps' is skipped for school exams
  * - 'fear-2' is skipped when screenTime === 'under3'
  */
 export function getActiveScreens(state: OnboardingState): ScreenId[] {
   const flow: ScreenId[] = ['splash', 'rega-teaser', 'reason', 'pivot'];
 
   if (state.examPreparing !== 'no') {
-    flow.push('exam');
-    if (hasExamStatsScreen(state.examPreparing, state.exam)) {
-      flow.push('exam-stats');
-    }
+    flow.push('exam', 'exam-stats');
   }
 
-  flow.push('study-apps', 'distractions', 'screen-time', 'peak-time', 'fear-1');
+  if (!isSchoolExam(state.examPreparing, state.exam)) flow.push('study-apps');
+  flow.push('distractions', 'screen-time', 'peak-time', 'fear-1');
 
   if (state.screenTime !== 'under3') {
     flow.push('fear-2');

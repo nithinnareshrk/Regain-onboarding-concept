@@ -41,7 +41,7 @@ export function Fear3Screen({
     return ids.map((id, index) => ({
       id,
       label: DISTRACTION_OPTIONS.find((option) => option.id === id)?.label ?? id,
-      anchorRatio: (index + 0.5) / ids.length,
+      anchorRatio: (index + 1) / (ids.length + 1),
       phaseOffsetSec: index * PING_PERIOD_SECONDS / ids.length,
     }));
   }, [distractions]);
@@ -206,23 +206,12 @@ export function Fear3Screen({
 
       for (const ls of laneStates) {
         const dipTipY = focusY + ls.dropY;
-        ctx.beginPath();
-        ctx.moveTo(ls.x, dipTipY + 5);
-        ctx.lineTo(ls.x, h - 4);
-        ctx.strokeStyle = ls.isSilenced
-          ? `rgba(126, 217, 87, ${lerp(0.14, 0.28, safeBlend).toFixed(2)})`
-          : `rgba(224, 107, 92, ${(0.22 + ls.heat * 0.28).toFixed(2)})`;
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([2.5, 3.5]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
         if (ls.dropProgress >= 0) {
           const py = 12 + ls.dropProgress ** 2 * (focusY - 12);
           ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#ef9b90';
-          ctx.fillText(ls.label, ls.x, Math.max(10, py - 15), w / pingSources.length - 12);
+          ctx.fillText(ls.label, ls.x, Math.max(10, py - 15), w / (pingSources.length + 1) - 8);
 
           ctx.beginPath();
           ctx.moveTo(ls.x, Math.max(10, py - 11));
@@ -397,7 +386,7 @@ export function Fear3Screen({
       className="screen-container fear-convertible-screen"
       data-state={allSilenced ? 'safe' : 'concern'}
     >
-      <div className="story-screen-body fear-interaction-body">
+      <div className="story-screen-body fear-interaction-body focus-line-body">
         <div className="story-header-center fear-reserved-copy">
           <div aria-hidden={allSilenced}>
             <h1 className="headline-lg">
@@ -433,14 +422,16 @@ export function Fear3Screen({
             </span>
           </div>
 
-          <canvas
-            ref={canvasRef}
-            className="focus-wave-canvas"
-            role="img"
-            aria-label="Steady green focus line pulled downward into red focus drops by unsilenced app pings"
-          />
+          <div className="focus-wave-card">
+            <canvas
+              ref={canvasRef}
+              className="focus-wave-canvas"
+              role="img"
+              aria-label="Steady green focus line pulled downward into red focus drops by unsilenced app pings"
+            />
+          </div>
 
-          <div className="ping-pill-row" role="group" aria-label="Notification pings">
+          <div className="ping-list" role="group" aria-label="Notification pings">
             {pingSources.map((ping) => {
               const isSilenced = silenced.includes(ping.id);
               return (
@@ -453,11 +444,13 @@ export function Fear3Screen({
                   onClick={() => togglePing(ping.id)}
                   aria-pressed={isSilenced}
                 >
-                  <span className="ping-pill-symbol" aria-hidden="true">
-                    <span className="ping-pill-live">
-                      <span className="ping-live-dot" />
-                      <DistractionIcon id={ping.id} size={14} />
-                    </span>
+                  <span className="ping-row-icon" aria-hidden="true">
+                    <span className="ping-live-dot" />
+                    <DistractionIcon id={ping.id} size={14} />
+                  </span>
+                  <span className="ping-row-label">{ping.label}</span>
+                  <span className="ping-row-action" aria-hidden="true">
+                    <span className="ping-mute-hint">Tap to mute</span>
                     <svg
                       className="ping-check"
                       width="13"
@@ -476,12 +469,10 @@ export function Fear3Screen({
                       />
                     </svg>
                   </span>
-                  <span>{ping.label}</span>
                 </button>
               );
             })}
           </div>
-
         </div>
         <div className="fear-reserved-copy fear-status-caption" aria-live="polite">
           <p aria-hidden={allSilenced}>

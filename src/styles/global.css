@@ -1799,41 +1799,43 @@ button:focus-visible,
   pointer-events: none;
 }
 
-.focus-line-stage {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-rows: 28px clamp(92px, 16svh, 138px) var(--tap-min);
-  align-items: center;
-  gap: 7px;
+.story-screen-body.focus-line-body {
+  gap: 8px;
+  padding-bottom: 6px;
 }
 
-.focus-line-stage::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 35px 0 calc(var(--tap-min) + 7px);
-  pointer-events: none;
-  border: 1px solid rgba(255, 255, 255, .07);
-  border-top-color: rgba(255, 255, 255, .11);
-  border-radius: 15px;
+.focus-line-body .story-header-center,
+.focus-line-body .fear-status-caption {
+  min-height: 0;
+}
+
+.focus-line-stage {
+  --focus-card-radius: 15px;
+  display: grid;
+  grid-template-rows: 28px clamp(96px, 15svh, 128px) auto;
+  gap: 8px;
+  margin: auto 0 0;
+}
+
+.focus-wave-card {
+  overflow: hidden;
+  border-radius: var(--focus-card-radius);
   background:
     repeating-linear-gradient(to right, transparent 0 calc(16.66% - 1px), rgba(255, 255, 255, .035) calc(16.66% - 1px) 16.66%),
     linear-gradient(160deg, rgba(107, 78, 86, .19), rgba(19, 32, 30, .38) 76%);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .23), inset 0 1px rgba(255, 255, 255, .03);
-  transition: border-color 600ms ease, box-shadow 600ms ease;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .23), inset 0 0 0 1px rgba(255, 255, 255, .08);
+  transition: box-shadow 600ms ease;
 }
 
-.fear-convertible-screen[data-state='safe'] .focus-line-stage::before {
-  border-color: rgba(97, 222, 159, .19);
-  border-top-color: rgba(255, 255, 255, .12);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .23), inset 0 0 35px rgba(34, 197, 94, .09);
+.fear-convertible-screen[data-state='safe'] .focus-wave-card {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .23), inset 0 0 0 1px rgba(97, 222, 159, .19), inset 0 0 35px rgba(34, 197, 94, .09);
 }
 
 .focus-card-status-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  align-items: center;
   gap: 8px;
 }
 
@@ -1882,35 +1884,31 @@ button:focus-visible,
   height: 100%;
 }
 
-.ping-pill-row {
+.ping-list {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--space-1);
+  gap: 6px;
 }
 
 .ping-interrupt-btn {
+  width: 100%;
   min-height: var(--tap-min);
-  border-radius: var(--radius-pill);
+  border-radius: var(--focus-card-radius);
   border: 1px solid rgba(224, 107, 92, .29);
   border-top-color: rgba(255, 255, 255, .13);
   background: linear-gradient(170deg, rgba(224, 107, 92, .15), rgba(224, 107, 92, .055));
   box-shadow: inset 0 1px rgba(255, 255, 255, .055), 0 4px 12px rgba(0, 0, 0, .15);
   color: var(--text-primary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 5px 6px;
-  display: inline-flex;
+  padding: 12px 16px;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
+  gap: 8px;
   line-height: 1.2;
-  text-align: center;
-  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: nowrap;
   transition:
     transform 0.12s ease,
-    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
     color 600ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 600ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 600ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1937,25 +1935,37 @@ button:focus-visible,
   color: #81e6af;
 }
 
-.ping-pill-symbol {
-  display: grid;
-  place-items: center;
-  width: 24px;
+.ping-row-icon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex: none;
 }
 
-.ping-pill-symbol > * {
+.ping-interrupt-btn--cleared .ping-live-dot {
+  background: currentColor;
+  box-shadow: none;
+}
+
+.ping-row-action {
+  margin-left: auto;
+  display: grid;
+  justify-items: end;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ping-row-action > * {
   grid-area: 1 / 1;
 }
 
-.ping-pill-live {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.ping-mute-hint {
+  color: var(--text-secondary);
   transition: opacity 140ms ease;
 }
 
-.ping-interrupt-btn--cleared .ping-pill-live {
+.ping-interrupt-btn--cleared .ping-mute-hint {
   opacity: 0;
 }
 
@@ -3720,11 +3730,11 @@ button:focus-visible,
   .india-map-callout,
   .story-continue,
   .focus-status-badge,
-  .focus-line-stage::before,
+  .focus-wave-card,
   .fear-convertible-screen::after,
   .book-focus-light,
   .book-pages,
-  .ping-pill-live,
+  .ping-mute-hint,
   .ping-check path,
   .india-dot-bloom {
     transition: none !important;
