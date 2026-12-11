@@ -118,6 +118,7 @@ export function ScheduleScreen({
     : BASE_HOME_BY_OPTIONS;
 
   const plannedDailyHours = getPlannedDailyHours(selectedSchedule, secondSchedule);
+  const coreBlocksLocked = (goal === 6 || goal === 8) && plannedDailyHours === 4;
 
   const handleChooseSlot = (slot: ScheduleId) => {
     if (selectedSchedule === slot) return;
@@ -290,11 +291,15 @@ export function ScheduleScreen({
                     <span className="second-slot-optional-pill">Optional</span>
                   </div>
                   <span className="second-slot-hours-pill">
-                    {plannedDailyHours} hrs/day
+                    {coreBlocksLocked ? '4 hrs/day locked in' : `${plannedDailyHours} hrs/day`}
                   </span>
                 </div>
 
-                <p className="second-slot-reason">{secondSuggestion.reasonCopy}</p>
+                <p className="second-slot-reason">
+                  {coreBlocksLocked
+                    ? 'Starting with your 2 core blocks — add more anytime in Regain.'
+                    : secondSuggestion.reasonCopy}
+                </p>
 
                 {secondSuggestion.availableOptions.length > 1 ? (
                   <div

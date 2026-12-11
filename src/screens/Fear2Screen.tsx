@@ -13,10 +13,16 @@ interface Fear2ScreenProps {
   onNext: () => void;
 }
 
+const BOOK_TAG_LABELS: Partial<Record<DistractionId, string>> = {
+  shorts: 'Shorts & Reels',
+  texting: 'Texting',
+  games: 'Mobile games',
+};
+
 export function Fear2Screen({ distractions, peak, allCleared, onNext }: Fear2ScreenProps) {
   const reducedMotion = useReducedMotion();
   const [exitsComplete, setExitsComplete] = useState(false);
-  const orderedIds = [...new Set([...distractions, ...DISTRACTION_OPTIONS.map(({ id }) => id)])];
+  const orderedIds = [...new Set([...distractions, ...DISTRACTION_OPTIONS.filter(({ id }) => id !== 'instagram').map(({ id }) => id)])].slice(0, 5);
   const peakPhrase = formatPeakPhrase(peak);
 
   useRegaDock({
@@ -57,7 +63,7 @@ export function Fear2Screen({ distractions, peak, allCleared, onNext }: Fear2Scr
             <AnimatePresence initial={false} onExitComplete={() => setExitsComplete(true)}>
               {!allCleared && orderedIds.map((id, index) => {
                 const delay = index * 0.045;
-                const label = id === 'shorts' ? 'Shorts & Reels' : DISTRACTION_OPTIONS.find((option) => option.id === id)?.label;
+                const label = BOOK_TAG_LABELS[id] ?? DISTRACTION_OPTIONS.find((option) => option.id === id)?.label;
                 return (
                   <motion.div
                     key={id}

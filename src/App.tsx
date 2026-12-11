@@ -186,7 +186,6 @@ function OnboardingFrameShell() {
         examPreparing: choice,
         exam: choice === 'no' ? null : prev.exam,
         customExamLabel: choice === 'no' ? null : prev.customExamLabel,
-        studyApps: choice === 'no' ? [] : prev.studyApps,
         homeBy: nextHomeBy,
         schedule: nextSchedule,
         secondSchedule:
@@ -207,7 +206,6 @@ function OnboardingFrameShell() {
           ...prev,
           exam,
           customExamLabel: customLabel,
-          studyApps: nextIsNonSchool ? prev.studyApps : [],
           homeBy: resetStudyAtHome ? null : prev.homeBy,
           schedule: resetStudyAtHome ? null : prev.schedule,
           secondSchedule: resetStudyAtHome ? null : prev.secondSchedule,
@@ -217,13 +215,16 @@ function OnboardingFrameShell() {
     []
   );
 
-  const handleToggleDistraction = useCallback((item: DistractionId) => {
+  const handleToggleDistraction = useCallback((item: DistractionId | 'none') => {
     setAnswers((prev) => {
+      if (item === 'none') {
+        return { ...prev, distractions: [], noDistractions: !prev.noDistractions };
+      }
       const exists = prev.distractions.includes(item);
       const distractions = exists
         ? prev.distractions.filter((d) => d !== item)
         : [...prev.distractions, item];
-      return { ...prev, distractions };
+      return { ...prev, distractions, noDistractions: false };
     });
   }, []);
 
@@ -464,11 +465,7 @@ function OnboardingFrameShell() {
             proLineAlreadyShown={answers.proLinesShown.distractionsYouTube}
             onToggleDistraction={handleToggleDistraction}
             onMarkProLineShown={handleMarkDistractionsProShown}
-            studyAppPicker={isNonSchool && answers.exam !== 'other' ? {
-              proLineAlreadyShown: answers.proLinesShown.studyAppsYouTube,
-              onToggle: handleToggleStudyApp,
-              onMarkProLineShown: handleMarkStudyAppsProShown,
-            } : undefined}
+            noneSelected={answers.noDistractions}
             onNext={goNext}
           />
         );
@@ -502,6 +499,7 @@ function OnboardingFrameShell() {
       case 'fear-3':
         return (
           <Fear3Screen
+            distractions={answers.distractions}
             examPreparing={answers.examPreparing}
             exam={answers.exam}
             customExamLabel={answers.customExamLabel}

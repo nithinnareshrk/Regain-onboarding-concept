@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { DistractionIcon } from '../components/DistractionIcon';
 import { StoryContinue } from '../components/StoryContinue';
 import { useRegaDock } from '../context/RegaDockContext';
 import {
+  DISTRACTION_OPTIONS,
   getExamDisplayName,
+  type DistractionId,
   type ExamId,
   type ExamPreparingChoice,
 } from '../types/onboarding';
 
 interface Fear3ScreenProps {
+  distractions: DistractionId[];
   examPreparing: ExamPreparingChoice | null;
   exam: ExamId | null;
   customExamLabel?: string | null;
@@ -16,51 +20,15 @@ interface Fear3ScreenProps {
   onNext: () => void;
 }
 
-type PingKey = 'reels' | 'messages' | 'notifications';
-
 const TRANSITION_MS = 600;
-
-const PING_SOURCES: ReadonlyArray<{
-  id: PingKey;
-  label: string;
-  anchorRatio: number;
-  phaseOffsetSec: number;
-}> = [
-  { id: 'reels', label: 'Reels', anchorRatio: 0.17, phaseOffsetSec: 0.0 },
-  { id: 'messages', label: 'Messages', anchorRatio: 0.5, phaseOffsetSec: 0.85 },
-  { id: 'notifications', label: 'Alerts', anchorRatio: 0.83, phaseOffsetSec: 1.7 },
-];
+const PING_PERIOD_SECONDS = 2.55;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function PingChipIcon({ id }: { id: PingKey }) {
-  switch (id) {
-    case 'reels':
-      return (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="4" y="3" width="16" height="18" rx="3" />
-          <polygon points="10,9 15.5,12 10,15" fill="currentColor" stroke="none" />
-        </svg>
-      );
-    case 'messages':
-      return (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-        </svg>
-      );
-    case 'notifications':
-      return (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-        </svg>
-      );
-  }
-}
-
 export function Fear3Screen({
+  distractions,
   examPreparing,
   exam,
   customExamLabel,
@@ -68,13 +36,17 @@ export function Fear3Screen({
   onNext,
 }: Fear3ScreenProps) {
   const prefersReduced = useReducedMotion();
-  const [silenced, setSilenced] = useState<Record<PingKey, boolean>>({
-    reels: false,
-    messages: false,
-    notifications: false,
-  });
-
-  const activePingCount = PING_SOURCES.filter((p) => !silenced[p.id]).length;
+  const pingSources = useMemo(() => {
+    const ids: DistractionId[] = distractions.length ? distractions.slice(0, 3) : ['notifications'];
+    return ids.map((id, index) => ({
+      id,
+      label: DISTRACTION_OPTIONS.find((option) => option.id === id)?.label ?? id,
+      anchorRatio: (index + 0.5) / ids.length,
+      phaseOffsetSec: index * PING_PERIOD_SECONDS / ids.length,
+    }));
+  }, [distractions]);
+  const [silenced, setSilenced] = useState<DistractionId[]>([]);
+  const activePingCount = pingSources.filter(({ id }) => !silenced.includes(id)).length;
   const allSilenced = activePingCount === 0;
 
   const allSilencedRef = useRef(allSilenced);
@@ -105,8 +77,8 @@ export function Fear3Screen({
 
   const redrawReducedRef = useRef<(() => void) | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const togglePing = (id: PingKey) => {
-    setSilenced((prev) => ({ ...prev, [id]: !prev[id] }));
+  const togglePing = (id: DistractionId) => {
+    setSilenced((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]);
   };
 
   useEffect(() => {
@@ -128,7 +100,7 @@ export function Fear3Screen({
     let rafId: number | null = null;
     const startTime = performance.now();
     let lastTime = startTime;
-    const springs = PING_SOURCES.map(() => ({ position: 0, velocity: 0 }));
+    const springs = pingSources.map(() => ({ position: 0, velocity: 0 }));
 
     const draw = (now: number) => {
       const dt = Math.min(48, now - lastTime) / 1000;
@@ -149,7 +121,6 @@ export function Fear3Screen({
         }
       }
 
-      const knockPeriod = 2.55;
       const laneStates: Array<{
         label: string;
         x: number;
@@ -160,8 +131,8 @@ export function Fear3Screen({
         ringPhase: number;
       }> = [];
 
-      for (const [index, src] of PING_SOURCES.entries()) {
-        const isSilenced = silencedRef.current[src.id];
+      for (const [index, src] of pingSources.entries()) {
+        const isSilenced = silencedRef.current.includes(src.id);
         const laneX = src.anchorRatio * w;
 
         if (prefersReduced) {
@@ -175,7 +146,7 @@ export function Fear3Screen({
             ringPhase: -1,
           });
         } else {
-          const cycle = (elapsedSec + src.phaseOffsetSec) % knockPeriod;
+          const cycle = (elapsedSec + src.phaseOffsetSec) % PING_PERIOD_SECONDS;
           const impactTime = cycle - 0.32;
           const dropProgress = !isSilenced && cycle < 0.32 ? cycle / 0.32 : -1;
           const impulse =
@@ -251,7 +222,7 @@ export function Fear3Screen({
           ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#ef9b90';
-          ctx.fillText(ls.label, ls.x, Math.max(10, py - 15));
+          ctx.fillText(ls.label, ls.x, Math.max(10, py - 15), w / pingSources.length - 12);
 
           ctx.beginPath();
           ctx.moveTo(ls.x, Math.max(10, py - 11));
@@ -297,7 +268,7 @@ export function Fear3Screen({
       const samples = 84;
       const sigma2 = 2 * 20 * 20;
       const curve: { x: number; y: number; heat: number }[] = [];
-      const activeShare = activeCountFromRef(silencedRef.current) / 3;
+      const activeShare = laneStates.filter(({ isSilenced }) => !isSilenced).length / laneStates.length;
 
       for (let s = 0; s <= samples; s++) {
         const ratio = s / samples;
@@ -411,7 +382,7 @@ export function Fear3Screen({
       redrawReducedRef.current = null;
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [prefersReduced]);
+  }, [pingSources, prefersReduced]);
 
   useEffect(() => {
     // In reduced motion the canvas draws one frame on each mute change.
@@ -470,8 +441,8 @@ export function Fear3Screen({
           />
 
           <div className="ping-pill-row" role="group" aria-label="Notification pings">
-            {PING_SOURCES.map((ping) => {
-              const isSilenced = silenced[ping.id];
+            {pingSources.map((ping) => {
+              const isSilenced = silenced.includes(ping.id);
               return (
                 <button
                   key={ping.id}
@@ -485,7 +456,7 @@ export function Fear3Screen({
                   <span className="ping-pill-symbol" aria-hidden="true">
                     <span className="ping-pill-live">
                       <span className="ping-live-dot" />
-                      <PingChipIcon id={ping.id} />
+                      <DistractionIcon id={ping.id} size={14} />
                     </span>
                     <svg
                       className="ping-check"
@@ -513,7 +484,11 @@ export function Fear3Screen({
 
         </div>
         <div className="fear-reserved-copy fear-status-caption" aria-live="polite">
-          <p aria-hidden={allSilenced}>Tap each ping above to silence it.</p>
+          <p aria-hidden={allSilenced}>
+            {distractions.length === 0
+              ? 'Even occasional alerts can break deep focus.'
+              : 'Tap each ping above to silence it.'}
+          </p>
           <p aria-hidden={!allSilenced}>All pings muted. Your focus line is steady.</p>
         </div>
       </div>
@@ -524,8 +499,4 @@ export function Fear3Screen({
 
 function nodeYFor(focusY: number, dropY: number): number {
   return focusY + dropY;
-}
-
-function activeCountFromRef(s: Record<PingKey, boolean>): number {
-  return (s.reels ? 0 : 1) + (s.messages ? 0 : 1) + (s.notifications ? 0 : 1);
 }

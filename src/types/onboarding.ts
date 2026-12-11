@@ -42,6 +42,7 @@ export type ExamId =
 export type DistractionId =
   | 'shorts'
   | 'youtube'
+  | 'instagram'
   | 'texting'
   | 'games'
   | 'notifications';
@@ -55,7 +56,7 @@ export type StudyAppId =
 
 export type ScreenTimeId = 'under3' | '3to6' | '6to9' | '9to12' | '12plus';
 
-export type PeakId = 'waking' | 'afterSchool' | 'evenings' | 'lateNight';
+export type PeakId = 'waking' | 'afterSchool' | 'evenings' | 'lateNight' | 'studyBreaks';
 
 export type GoalHours = 2 | 4 | 6 | 8;
 
@@ -91,6 +92,7 @@ export interface OnboardingState {
   exam: ExamId | null;
   customExamLabel: string | null;
   distractions: DistractionId[];
+  noDistractions: boolean;
   studyApps: StudyAppId[];
   proLinesShown: ProLinesShownState;
   screenTime: ScreenTimeId | null;
@@ -111,6 +113,7 @@ export const INITIAL_ONBOARDING_STATE: OnboardingState = {
   exam: null,
   customExamLabel: null,
   distractions: [],
+  noDistractions: false,
   studyApps: [],
   proLinesShown: {
     studyAppsYouTube: false,
@@ -179,8 +182,9 @@ export const EXAM_OPTIONS: ReadonlyArray<{ id: ExamId; label: string }> = [
 export const DISTRACTION_OPTIONS: ReadonlyArray<{ id: DistractionId; label: string }> = [
   { id: 'shorts', label: 'Shorts and reels' },
   { id: 'youtube', label: 'YouTube videos' },
-  { id: 'texting', label: 'Texting' },
-  { id: 'games', label: 'Mobile games' },
+  { id: 'instagram', label: 'Instagram' },
+  { id: 'texting', label: 'Messages / WhatsApp' },
+  { id: 'games', label: 'Gaming' },
   { id: 'notifications', label: 'Notifications' },
 ];
 
@@ -208,11 +212,12 @@ export const PEAK_OPTIONS: ReadonlyArray<{
   { id: 'waking', label: 'Right after waking up', sentencePhrase: 'right after waking up' },
   {
     id: 'afterSchool',
-    label: 'After school or classes',
-    sentencePhrase: 'after school or classes',
+    label: 'Afternoon slump (1 – 4 PM)',
+    sentencePhrase: 'during the afternoon slump',
   },
-  { id: 'evenings', label: 'Evenings', sentencePhrase: 'in the evenings' },
-  { id: 'lateNight', label: 'Late at night', sentencePhrase: 'late at night' },
+  { id: 'evenings', label: 'Evening wind-down (7 – 10 PM)', sentencePhrase: 'in the evenings' },
+  { id: 'lateNight', label: 'Late night in bed (After 10 PM)', sentencePhrase: 'late at night in bed' },
+  { id: 'studyBreaks', label: 'During study breaks', sentencePhrase: 'during study breaks' },
 ];
 
 export const GOAL_STOPS: readonly GoalHours[] = [2, 4, 6, 8] as const;
@@ -309,7 +314,7 @@ export interface FirstSlotSuggestion {
 
 /**
  * Smart First Study Slot Suggestion:
- * Connects Screen 9 phone-distraction habits (`peak`) + school/class return time (`homeBy`)
+ * Connects phone-distraction habits (`peak`) + school/class return time (`homeBy`)
  * to suggest the highest-leverage 2-hour window and explain WHY.
  */
 export function getFirstSlotSuggestion(
@@ -317,7 +322,7 @@ export function getFirstSlotSuggestion(
   homeBy: HomeById | null
 ): FirstSlotSuggestion {
   const hasWaking = peak.includes('waking');
-  const hasAfterSchool = peak.includes('afterSchool');
+  const hasAfternoon = peak.includes('afterSchool');
   const hasEvenings = peak.includes('evenings');
   const hasLateNight = peak.includes('lateNight');
 
@@ -334,6 +339,20 @@ export function getFirstSlotSuggestion(
     };
   }
 
+  if (peak.includes('studyBreaks') && !hasWaking && !hasAfternoon && !hasEvenings && !hasLateNight) {
+    const firstAvailable = {
+      'I study at home': 'afternoon',
+      '3 PM': '4-6',
+      '4 PM': '5-7',
+      '5 PM': '6-8',
+      '6 PM+': '7-9',
+    } as const;
+    return {
+      slotId: firstAvailable[homeBy],
+      reasonCopy: 'Keeps breaks inside a protected study block.',
+    };
+  }
+
   if (homeBy === 'I study at home') {
     if (hasWaking) {
       return {
@@ -342,15 +361,15 @@ export function getFirstSlotSuggestion(
         secondaryHighlight: hasLateNight
           ? {
               slotId: 'night',
-              reasonCopy: 'Replaces late-night scrolling with deep focus.',
+              reasonCopy: 'Builds in focus before late-night scrolling.',
             }
           : undefined,
       };
     }
-    if (hasAfterSchool) {
+    if (hasAfternoon) {
       return {
         slotId: 'afternoon',
-        reasonCopy: 'Shields your post-class afternoon scroll window.',
+        reasonCopy: 'Protects your focus during the afternoon slump.',
       };
     }
     if (hasEvenings) {
@@ -360,7 +379,7 @@ export function getFirstSlotSuggestion(
         secondaryHighlight: hasLateNight
           ? {
               slotId: 'night',
-              reasonCopy: 'Replaces late-night scrolling with deep focus.',
+              reasonCopy: 'Builds in focus before late-night scrolling.',
             }
           : undefined,
       };
@@ -368,7 +387,7 @@ export function getFirstSlotSuggestion(
     if (hasLateNight) {
       return {
         slotId: 'night',
-        reasonCopy: 'Replaces late-night scrolling with deep focus.',
+        reasonCopy: 'Builds in focus before late-night scrolling.',
       };
     }
     return {
@@ -379,10 +398,10 @@ export function getFirstSlotSuggestion(
 
   // Return at 6 PM+: prioritize Morning 6 to 8 AM, while highlighting 8 to 10 PM if Late at night is selected
   if (homeBy === '6 PM+') {
-    if (hasLateNight && !hasWaking && !hasEvenings && !hasAfterSchool) {
+    if (hasLateNight && !hasWaking && !hasEvenings && !hasAfternoon) {
       return {
         slotId: '8-10',
-        reasonCopy: 'Replaces late-night scrolling with deep focus.',
+        reasonCopy: 'Builds in focus before late-night scrolling.',
       };
     }
     return {
@@ -391,7 +410,7 @@ export function getFirstSlotSuggestion(
       secondaryHighlight: hasLateNight
         ? {
             slotId: '8-10',
-            reasonCopy: 'Replaces late-night scrolling with deep focus.',
+            reasonCopy: 'Builds in focus before late-night scrolling.',
           }
         : undefined,
     };
@@ -399,14 +418,14 @@ export function getFirstSlotSuggestion(
 
   // Return at 5 PM
   if (homeBy === '5 PM') {
-    if (hasWaking && !hasEvenings && !hasAfterSchool) {
+    if (hasWaking && !hasEvenings && !hasAfternoon) {
       return {
         slotId: 'morning',
         reasonCopy: 'Protects your morning before phone scrolling starts.',
         secondaryHighlight: hasLateNight
           ? {
               slotId: '8-10',
-              reasonCopy: 'Replaces late-night scrolling with deep focus.',
+              reasonCopy: 'Builds in focus before late-night scrolling.',
             }
           : undefined,
       };
@@ -419,20 +438,20 @@ export function getFirstSlotSuggestion(
         secondaryHighlight: hasLateNight
           ? {
               slotId: '8-10',
-              reasonCopy: 'Replaces late-night scrolling with deep focus.',
+              reasonCopy: 'Builds in focus before late-night scrolling.',
             }
           : undefined,
       };
     }
-    if (hasAfterSchool) {
+    if (hasAfternoon) {
       return {
         slotId: '6-8',
         reasonCopy:
-          "Starts 1 hour after you're home—and shields your post-school scroll window.",
+          "Starts 1 hour after you're home—and sets up a focus block after your afternoon slump.",
         secondaryHighlight: hasLateNight
           ? {
               slotId: '8-10',
-              reasonCopy: 'Replaces late-night scrolling with deep focus.',
+              reasonCopy: 'Builds in focus before late-night scrolling.',
             }
           : undefined,
       };
@@ -440,7 +459,7 @@ export function getFirstSlotSuggestion(
     if (hasLateNight) {
       return {
         slotId: '8-10',
-        reasonCopy: 'Replaces late-night scrolling with deep focus.',
+        reasonCopy: 'Builds in focus before late-night scrolling.',
       };
     }
     return {
@@ -455,17 +474,17 @@ export function getFirstSlotSuggestion(
   const eveningSlot: ScheduleId = homeBy === '3 PM' ? '6-8' : '7-9';
   const nightSlot: ScheduleId = homeBy === '3 PM' ? '8-10' : '9-11';
 
-  if (hasWaking && !hasAfterSchool && !hasEvenings) {
+  if (hasWaking && !hasAfternoon && !hasEvenings) {
     return {
       slotId: 'morning',
       reasonCopy: 'Protects your morning before phone scrolling starts.',
     };
   }
-  if (hasAfterSchool) {
+  if (hasAfternoon) {
     return {
       slotId: firstPostHome,
       reasonCopy:
-        "Starts 1 hour after you're home—and shields your post-school scroll window.",
+        "Starts 1 hour after you're home—and sets up a focus block after your afternoon slump.",
     };
   }
   if (hasWaking) {
@@ -483,14 +502,14 @@ export function getFirstSlotSuggestion(
   if (hasLateNight) {
     return {
       slotId: nightSlot,
-      reasonCopy: 'Replaces late-night scrolling with deep focus.',
+      reasonCopy: 'Builds in focus before late-night scrolling.',
     };
   }
 
   return {
     slotId: firstPostHome,
     reasonCopy:
-      "Starts 1 hour after you're home—and shields your post-school scroll window.",
+      "Starts 1 hour after you're home—and sets up a focus block after your afternoon slump.",
   };
 }
 
@@ -534,14 +553,14 @@ function isEveningSlot(id: ScheduleId): boolean {
   return id === '6-8' || id === '7-9' || id === 'evening';
 }
 
-function isPostSchoolSlot(id: ScheduleId): boolean {
+function isAfternoonSlot(id: ScheduleId): boolean {
   return id === '4-6' || id === '5-7' || id === 'afternoon';
 }
 
 /**
  * Optional Second Study Slot Suggestion:
  * Reveals a complementary non-overlapping 2-hour block after Slot 1 based on remaining
- * Screen 9 phone habits and the student's Daily Study Goal (especially 4 hrs/day).
+ * phone habits and the student's Daily Study Goal (especially 4 hrs/day).
  */
 export function getSecondSlotSuggestion(
   firstSlot: ScheduleId | null,
@@ -604,20 +623,28 @@ export function getSecondSlotSuggestion(
     };
   }
 
-  // 4. If post-school habit is uncovered -> suggest 4 to 6 PM / 5 to 7 PM / Afternoon
-  const afterSchoolCandidate = candidates.find((c) => isPostSchoolSlot(c.id));
+  // 4. If the afternoon slump is uncovered -> suggest 4 to 6 PM / 5 to 7 PM / Afternoon
+  const afternoonCandidate = candidates.find((c) => isAfternoonSlot(c.id));
   if (
     peak.includes('afterSchool') &&
-    !isPostSchoolSlot(firstSlot) &&
-    afterSchoolCandidate
+    !isAfternoonSlot(firstSlot) &&
+    afternoonCandidate
   ) {
     return {
-      suggestedOption: afterSchoolCandidate,
+      suggestedOption: afternoonCandidate,
       availableOptions: candidates,
       reasonCopy:
         isMorningFirst && isHighGoal
           ? "Splits your 4 hours across morning and afternoon so you stay fresh."
-          : `${goalPrefix}shields your post-school scroll window.`,
+          : `${goalPrefix}sets up a focus block after your afternoon slump.`,
+    };
+  }
+
+  if (peak.includes('studyBreaks')) {
+    return {
+      suggestedOption: morningCandidate ?? eveningCandidate ?? candidates[0],
+      availableOptions: candidates,
+      reasonCopy: 'Adds a separate focus block with room for breaks.',
     };
   }
 
@@ -766,7 +793,7 @@ export type ScreenId =
  * Computes the active ordered screen sequence based on the student's branch choices:
  * - 'exam' is skipped when examPreparing === 'no'
  * - 'exam-stats' appears after 'exam' for class10, class11, class12, neet, jee, upsc (skipped for 'other' and no-exam)
- * - 'study-apps' is standalone for 'other'; supported non-school exams collect study apps on 'distractions'
+ * - 'study-apps' and 'distractions' are consecutive steps on every path
  * - 'fear-2' is skipped when screenTime === 'under3'
  */
 export function getActiveScreens(state: OnboardingState): ScreenId[] {
@@ -777,12 +804,9 @@ export function getActiveScreens(state: OnboardingState): ScreenId[] {
     if (hasExamStatsScreen(state.examPreparing, state.exam)) {
       flow.push('exam-stats');
     }
-    if (state.exam === 'other' && isNonSchoolExam(state.examPreparing, state.exam)) {
-      flow.push('study-apps');
-    }
   }
 
-  flow.push('distractions', 'screen-time', 'peak-time', 'fear-1');
+  flow.push('study-apps', 'distractions', 'screen-time', 'peak-time', 'fear-1');
 
   if (state.screenTime !== 'under3') {
     flow.push('fear-2');

@@ -21,6 +21,14 @@ export function DistractionIcon({ id, size = 22 }: DistractionIconProps) {
           <polygon points="10,9.2 15.5,12 10,14.8" fill="currentColor" stroke="none" />
         </svg>
       );
+    case 'instagram':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.3" cy="6.8" r=".9" fill="currentColor" stroke="none" />
+        </svg>
+      );
     case 'texting':
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
