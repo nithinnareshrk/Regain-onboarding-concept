@@ -1,189 +1,54 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { DottedCalendar } from '../components/DottedCalendar';
+import { IndiaDotMap } from '../components/IndiaDotMap';
+import { StoryContinue } from '../components/StoryContinue';
 import { useRegaDock } from '../context/RegaDockContext';
-import { SCREEN_TIME_INSIGHT_MAP, type ScreenTimeId } from '../types/onboarding';
-import { audioManager } from '../utils/audioManager';
-import { triggerConcernHeartbeat } from '../utils/haptics';
+import { EXAM_STATS } from '../data/examStats';
+import { SCREEN_TIME_INSIGHT_MAP, type ExamId, type ScreenTimeId } from '../types/onboarding';
 
 interface Fear1ScreenProps {
+  exam: ExamId | null;
   screenTime: ScreenTimeId | null;
   onNext: () => void;
 }
 
-const NORMAL_FILL_DURATION_MS = 3600;
-const FAST_FORWARD_MULTIPLIER = 4.5;
+export function Fear1Screen({ exam, screenTime, onNext }: Fear1ScreenProps) {
+  const reducedMotion = useReducedMotion();
+  const [stage, setStage] = useState(0);
+  const comparison = exam === 'class11' || exam === 'class12' ? 'class12' : 'class10';
+  const stats = EXAM_STATS[comparison];
+  const screenTimeEstimate = SCREEN_TIME_INSIGHT_MAP[screenTime ?? '3to6'];
+  const shownStage = reducedMotion ? 3 : stage;
 
-export function Fear1Screen({ screenTime, onNext }: Fear1ScreenProps) {
-  const prefersReduced = useReducedMotion();
-  const effectiveBand: ScreenTimeId = screenTime ?? '3to6';
-  const isUnder3 = effectiveBand === 'under3';
-  const estimate = SCREEN_TIME_INSIGHT_MAP[effectiveBand];
-
-  useRegaDock({
-    visible: true,
-    expression: isUnder3 ? 'smile' : 'concerned',
-  });
-
-  const [progress, setProgress] = useState<number>(prefersReduced ? 1 : 0);
-  const [holding, setHolding] = useState<boolean>(false);
-  const holdingRef = useRef<boolean>(false);
-  const progressRef = useRef<number>(prefersReduced ? 1 : 0);
-  const heartbeatFiredRef = useRef<boolean>(false);
+  useRegaDock({ visible: true, expression: 'concerned' });
 
   useEffect(() => {
-    const spokenLine = isUnder3
-      ? "That's about 1 month of study time a year. Let's protect it."
-      : `That's ${estimate.phrase} of study time, every year. Your phone is quietly taking it.`;
-    audioManager.playVoice('08-concern', spokenLine);
-
-    if (!isUnder3 && !heartbeatFiredRef.current) {
-      heartbeatFiredRef.current = true;
-      triggerConcernHeartbeat();
-    }
-
-    return () => {
-      audioManager.stopVoice();
-    };
-  }, [isUnder3]);
-
-  useEffect(() => {
-    if (prefersReduced) {
-      progressRef.current = 1;
-      setProgress(1);
-      return;
-    }
-
-    let rafId: number | null = null;
-    let lastTime = performance.now();
-
-    const step = (now: number) => {
-      const dt = now - lastTime;
-      lastTime = now;
-
-      if (progressRef.current < 1) {
-        const speed = holdingRef.current ? FAST_FORWARD_MULTIPLIER : 1;
-        const next = Math.min(1, progressRef.current + (dt * speed) / NORMAL_FILL_DURATION_MS);
-        progressRef.current = next;
-        setProgress(next);
-      }
-
-      if (progressRef.current < 1) {
-        rafId = requestAnimationFrame(step);
-      }
-    };
-
-    rafId = requestAnimationFrame(step);
-
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, [prefersReduced]);
-
-  const startHold = () => {
-    holdingRef.current = true;
-    setHolding(true);
-
-    // If fill already finished and student presses & holds, replay fast-forward smoothly
-    if (!prefersReduced && progressRef.current >= 1) {
-      progressRef.current = 0.08;
-      setProgress(0.08);
-      let lastTime = performance.now();
-      const replayTick = (now: number) => {
-        const dt = now - lastTime;
-        lastTime = now;
-        const speed = holdingRef.current ? FAST_FORWARD_MULTIPLIER : 1.4;
-        const next = Math.min(1, progressRef.current + (dt * speed) / NORMAL_FILL_DURATION_MS);
-        progressRef.current = next;
-        setProgress(next);
-        if (next < 1) {
-          requestAnimationFrame(replayTick);
-        }
-      };
-      requestAnimationFrame(replayTick);
-    }
-  };
-
-  const endHold = () => {
-    holdingRef.current = false;
-    setHolding(false);
-  };
-
-  const eased = 1 - Math.pow(1 - progress, 2.2);
-  const currentCalendarMonths = estimate.calendarMonths * eased;
-  const currentNumeric = estimate.targetNumber * eased;
-
-  const formattedCount = estimate.hasDecimal
-    ? (Math.max(0.5, Math.round(currentNumeric * 2) / 2)).toFixed(1).replace(/\.0$/, '')
-    : String(Math.max(1, Math.round(currentNumeric)));
-
-  const displayPhrase = `${estimate.qualifier} ${formattedCount} ${
-    formattedCount === '1' && estimate.qualifier === 'about' ? 'month' : estimate.unit
-  }`;
+    if (reducedMotion) return;
+    const timers = [450, 1650, 3000].map((delay, index) =>
+      window.setTimeout(() => setStage(index + 1), delay)
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [reducedMotion]);
 
   return (
     <div className="screen-container">
-      <div className="story-screen-body">
+      <div className="story-screen-body india-story-body">
         <div className="story-header-center">
-          {isUnder3 ? (
-            <>
-              <h1 className="headline-lg">
-                That&apos;s <span className="accent-green">about 1 month</span> of study time a
-                year.
-              </h1>
-              <p className="subline">Let&apos;s protect it.</p>
-            </>
-          ) : (
-            <>
-              <h1 className="headline-lg">
-                That&apos;s <span className="accent-red">{displayPhrase}</span> of study time,
-                every year.
-              </h1>
-              <p className="subline">Your phone is quietly taking it.</p>
-            </>
-          )}
+          <h1 className="headline-lg">Students across India <span className="accent-green">prepare for boards.</span></h1>
+          <p className="subline">An approximate Class {comparison === 'class10' ? '10' : '12'} board results comparison.</p>
         </div>
-
-        <button
-          type="button"
-          className={`calendar-hold-surface ${holding ? 'calendar-hold-surface--active' : ''}`}
-          onPointerDown={startHold}
-          onPointerUp={endHold}
-          onPointerLeave={endHold}
-          onPointerCancel={endHold}
-          onKeyDown={(e) => {
-            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-              startHold();
-            }
-          }}
-          onKeyUp={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
-              endHold();
-            }
-          }}
-          aria-label="Press and hold calendar to fast-forward months filling"
-        >
-          <DottedCalendar
-            filledMonths={currentCalendarMonths}
-            variant="frame"
-            width={232}
-            height={248}
-          />
-          <span className="hold-pill-hint">
-            {holding
-              ? 'Fast-forwarding...'
-              : progress < 1
-              ? 'Press & hold to fast-forward'
-              : 'Filled — press & hold to replay'}
-          </span>
-        </button>
+        <IndiaDotMap mode={shownStage >= 2 ? 'subset' : 'cohort'} subsetPercent={stats.highlightedDotsOutOf100} />
+        <div className="india-map-stats">
+          <p className="india-map-callout" data-visible={shownStage >= 1} aria-hidden={shownStage < 1}>
+            <strong>{stats.totalStudents}</strong> students took the exam
+          </p>
+          <p className="india-map-callout" data-visible={shownStage >= 2} aria-hidden={shownStage < 2}>
+            <strong>{stats.outcomeFigure}</strong> scored 95% or higher
+          </p>
+        </div>
+        <p className="india-map-focus-note">Your phone time adds up to {screenTimeEstimate.phrase} a year.</p>
       </div>
-
-      <div className="screen-footer">
-        <button type="button" className="btn-primary" onClick={onNext}>
-          Continue
-        </button>
-      </div>
+      <StoryContinue ready={shownStage >= 3} onNext={onNext} />
     </div>
   );
 }

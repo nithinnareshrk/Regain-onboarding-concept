@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { CROWD_CLUSTERS, CrowdMapCanvas } from '../components/CrowdMapCanvas';
+import { IndiaDotMap } from '../components/IndiaDotMap';
+import { StoryContinue } from '../components/StoryContinue';
 import { useRegaDock } from '../context/RegaDockContext';
 import { audioManager } from '../utils/audioManager';
 
@@ -9,8 +10,9 @@ interface ComfortScreenProps {
 }
 
 export function ComfortScreen({ onNext }: ComfortScreenProps) {
-  const prefersReduced = useReducedMotion();
-  const [litClusters, setLitClusters] = useState<number[]>([0, 2, 4]);
+  const reducedMotion = useReducedMotion();
+  const [beaconVisible, setBeaconVisible] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useRegaDock({ visible: true, expression: 'smile' });
 
@@ -19,88 +21,33 @@ export function ComfortScreen({ onNext }: ComfortScreenProps) {
       '11-comfort',
       "It isn't about willpower. Phones are built to pull you in. Coming here is already a good first step."
     );
+    return () => audioManager.stopVoice();
+  }, []);
 
-    if (prefersReduced) {
-      setLitClusters([0, 1, 2, 3, 4]);
-      return () => audioManager.stopVoice();
-    }
-
-    const t1 = window.setTimeout(() => setLitClusters([0, 1, 2, 4]), 500);
-    const t2 = window.setTimeout(() => setLitClusters([0, 1, 2, 3, 4]), 1000);
-
+  useEffect(() => {
+    if (reducedMotion) return;
+    const beaconTimer = window.setTimeout(() => setBeaconVisible(true), 1000);
+    const continueTimer = window.setTimeout(() => setReady(true), 1850);
     return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      audioManager.stopVoice();
+      window.clearTimeout(beaconTimer);
+      window.clearTimeout(continueTimer);
     };
-  }, [prefersReduced]);
+  }, [reducedMotion]);
 
-  const handleToggleCluster = (clusterId: number) => {
-    setLitClusters((prev) =>
-      prev.includes(clusterId) && prev.length > 1
-        ? prev.filter((id) => id !== clusterId)
-        : Array.from(new Set([...prev, clusterId]))
-    );
-  };
-
-  // Note: the 5M+ figure comes from the original app; confirm with the company.
   return (
     <div className="screen-container">
-      <div className="story-screen-body">
+      <div className="story-screen-body india-story-body">
         <div className="story-header-center">
           <h1 className="headline-lg">
             It isn&apos;t about willpower.{' '}
             <span className="accent-green">Phones are built to pull you in.</span>
           </h1>
-          <p className="subline">
-            You&apos;re not alone. 5M+ students use Regain to stay focused.
-          </p>
-          <p className="comfort-step-note">
-            Coming here is already a good first step.
-          </p>
+          <p className="subline">You&apos;re not alone. 5M+ students use Regain to stay focused.</p>
         </div>
-
-        <div
-          className="crowd-map-card"
-          role="group"
-          aria-label="Interactive student focus map"
-        >
-          <CrowdMapCanvas
-            litClusters={litClusters}
-            reducedMotion={Boolean(prefersReduced)}
-            width={288}
-            height={180}
-          />
-
-          <div className="crowd-beacon-overlay">
-            {CROWD_CLUSTERS.map((cluster) => {
-              const active = litClusters.includes(cluster.id);
-              return (
-                <button
-                  key={cluster.id}
-                  type="button"
-                  className={`crowd-beacon-btn ${active ? 'crowd-beacon-btn--active' : ''}`}
-                  style={{
-                    left: `${(cluster.cx / 288) * 100}%`,
-                    top: `${(cluster.cy / 180) * 100}%`,
-                  }}
-                  onClick={() => handleToggleCluster(cluster.id)}
-                  aria-pressed={active}
-                  aria-label={`Toggle ${cluster.label} student study cluster`}
-                >
-                  <span className="crowd-beacon-core" />
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <IndiaDotMap mode="peers" beaconVisible={Boolean(reducedMotion) || beaconVisible} />
+        <p className="comfort-step-note">Coming here is already a good first step.</p>
       </div>
-
-      <div className="screen-footer">
-        <button type="button" className="btn-primary" onClick={onNext}>
-          Continue
-        </button>
-      </div>
+      <StoryContinue ready={Boolean(reducedMotion) || ready} onNext={onNext} />
     </div>
   );
 }

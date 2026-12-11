@@ -252,13 +252,7 @@ export function ScheduleScreen({
           <motion.div
             key="optional-second-slot"
             ref={secondSlotCardRef}
-            className={`second-slot-card ${
-              secondSchedule ? 'second-slot-card--added' : ''
-            } ${
-              goal !== null && goal >= 4 && !secondSchedule && !secondScheduleDismissed
-                ? 'second-slot-card--goal-match'
-                : ''
-            }`}
+            className="second-slot-card"
             data-second-slot-state={
               secondSchedule
                 ? 'added'

@@ -933,25 +933,12 @@ button:focus-visible,
 .second-slot-card {
   margin-top: 12px;
   padding: 14px 16px;
-  background: #151916;
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 22px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition:
-    border-color 0.22s ease,
-    background-color 0.22s ease;
-}
-
-.second-slot-card--goal-match {
-  border-color: rgba(126, 217, 87, 0.36);
-  background: linear-gradient(180deg, rgba(22, 40, 26, 0.72) 0%, #141915 100%);
-}
-
-.second-slot-card--added {
-  border-color: var(--accent-green-border);
-  background: var(--accent-green-fill);
 }
 
 .second-slot-header {
@@ -992,9 +979,9 @@ button:focus-visible,
   align-items: center;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
-  background: rgba(126, 217, 87, 0.14);
-  border: 1px solid rgba(126, 217, 87, 0.35);
-  color: var(--accent-green);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -1031,8 +1018,8 @@ button:focus-visible,
 }
 
 .second-slot-chip--selected {
-  background: rgba(126, 217, 87, 0.14);
-  border-color: var(--accent-green);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.24);
   color: #ffffff;
 }
 
@@ -1074,9 +1061,9 @@ button:focus-visible,
   min-height: 44px;
   padding: 8px 16px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(126, 217, 87, 0.55);
-  background: rgba(126, 217, 87, 0.18);
-  color: #eaffdf;
+  border: 1px solid rgba(255, 255, 255, 0.19);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-primary);
   font-size: 13px;
   font-weight: 700;
   transition:
@@ -1085,7 +1072,7 @@ button:focus-visible,
 }
 
 .second-slot-add-btn:hover {
-  background: rgba(126, 217, 87, 0.26);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .second-slot-skip-btn {
@@ -1107,7 +1094,7 @@ button:focus-visible,
 .second-slot-confirmed-tag {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--accent-green);
+  color: var(--text-secondary);
 }
 
 .second-slot-collapsed-row {
@@ -1129,9 +1116,9 @@ button:focus-visible,
   min-height: 36px;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(126, 217, 87, 0.35);
-  background: rgba(126, 217, 87, 0.1);
-  color: var(--accent-green);
+  border: 1px solid rgba(255, 255, 255, 0.19);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -1619,119 +1606,134 @@ button:focus-visible,
   border-color: rgba(126, 217, 87, 0.48);
 }
 
-/* Fear 2 & Fear 3 convertible Red -> Green (600ms ease-out token swap) */
+/* Stable interaction slots for the distraction and focus-line screens. */
 .fear-convertible-screen {
   --fear-accent: var(--accent-warm-red);
-  --fear-border: rgba(224, 107, 92, 0.44);
-  --fear-card-border: rgba(224, 107, 92, 0.24);
-  --fear-glow: 0 0 0 rgba(126, 217, 87, 0);
 }
 
 .fear-convertible-screen[data-state='safe'] {
   --fear-accent: var(--accent-green);
-  --fear-border: rgba(126, 217, 87, 0.48);
-  --fear-card-border: rgba(126, 217, 87, 0.42);
-  --fear-glow: 0 0 28px rgba(126, 217, 87, 0.16);
 }
 
 .fear-dynamic-accent {
   color: var(--fear-accent);
-  transition: color 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: color 600ms ease;
+}
+
+.story-screen-body.fear-interaction-body {
+  gap: 12px;
+  overflow-anchor: none;
+}
+
+.fear-reserved-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  flex: none;
+}
+
+.fear-reserved-copy > * {
+  grid-area: 1 / 1;
+  opacity: 1;
+  transition: opacity 320ms ease;
+}
+
+.fear-reserved-copy > [aria-hidden='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fear-interaction-body .story-header-center {
+  min-height: 112px;
+  overflow-wrap: anywhere;
 }
 
 .fear-status-caption {
-  transition: color 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+  min-height: 36px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.fear-status-caption p {
+  margin: 0;
 }
 
 .fear-convertible-screen[data-state='safe'] .fear-status-caption {
   color: var(--accent-green);
 }
 
-/* Fear 2 floating distraction chips */
-.fear2-magnet-stage {
-  position: relative;
+.fear2-float-stage,
+.focus-line-stage {
   width: 100%;
-  height: 200px;
+  flex: none;
   margin: auto 0;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--fear-card-border, var(--border-subtle));
-  box-shadow: var(--fear-glow, none);
-  border-radius: 22px;
-  overflow: hidden;
-  transition:
-    border-color 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 600ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.fear-convertible-screen[data-state='safe'] .fear2-magnet-stage {
-  background: rgba(20, 38, 24, 0.42);
+.fear2-float-stage {
+  height: 180px;
+  display: grid;
+  grid-template-areas: 'slot1 slot2' 'slot5 slot5' 'slot3 slot4';
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, 1fr);
+  column-gap: 8px;
+  padding-inline: 4px;
 }
 
-.fear2-mini-cal-svg {
-  width: 100%;
-  height: 100%;
+.fear2-chip-slot {
+  display: grid;
+  place-items: center;
+  min-width: 0;
 }
 
 .fear2-float-chip {
-  position: absolute;
+  display: grid;
   min-height: var(--tap-min);
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: #1c1919;
-  border: 1px solid rgba(224, 107, 92, 0.45);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-pill);
+}
+
+.fear2-chip-face {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
-}
-
-.fear2-chip-icon {
-  color: var(--accent-warm-red);
-  display: inline-flex;
-}
-
-/* INTERRUPTION SCREEN (Redo): calm green focus line + ping chips + hint inside card + 88px Rega bottom-left */
-.interruption-screen-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  margin-bottom: var(--rega-reserved-space, 0px);
-  padding: var(--space-1) 0 10px;
-}
-
-.interruption-screen-body::-webkit-scrollbar {
-  display: none;
-}
-
-.focus-line-card {
-  width: 100%;
-  margin: auto 0;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px clamp(5px, 1.6vw, 11px);
+  border-radius: var(--radius-pill);
   background: var(--bg-surface);
-  border: 1px solid var(--fear-card-border, var(--border-subtle));
-  box-shadow: var(--fear-glow, none);
-  border-radius: var(--radius-card);
-  padding: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transition:
-    border-color 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  border: 1px solid rgba(224, 107, 92, 0.4);
+  color: var(--text-primary);
+  font-size: clamp(11px, 3.3vw, 13px);
+  font-weight: 600;
+  text-align: center;
+  animation: distraction-drift 3.8s ease-in-out infinite alternate;
 }
 
-.fear-convertible-screen[data-state='safe'] .focus-line-card {
-  background: rgba(20, 36, 24, 0.72);
+.fear2-chip-slot[data-alternate-drift='true'] .fear2-chip-face {
+  animation-direction: alternate-reverse;
+  animation-duration: 4.4s;
+}
+
+.fear2-float-chip svg {
+  flex: none;
+  color: var(--accent-warm-red);
+}
+
+@keyframes distraction-drift {
+  from { transform: translateY(-3px); }
+  to { transform: translateY(3px); }
+}
+
+.focus-line-stage {
+  display: grid;
+  grid-template-rows: 28px clamp(92px, 16svh, 138px) var(--tap-min);
+  align-items: center;
+  gap: 7px;
 }
 
 .focus-card-status-row {
@@ -1781,8 +1783,9 @@ button:focus-visible,
 }
 
 .focus-wave-canvas {
-  border-radius: 16px;
-  background: rgba(0, 0, 0, 0.3);
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .ping-pill-row {
@@ -1832,74 +1835,139 @@ button:focus-visible,
   color: var(--accent-green);
 }
 
-.interruption-card-hint {
-  margin: -4px 0 0;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
+/* Shared map and reserved Continue slot. */
+.story-continue {
+  transition: opacity 280ms ease, translate 280ms ease;
 }
 
-/* Bottom-left Rega with >=24px clearance above Continue */
-.interruption-rega-bottom-left {
-  align-self: flex-start;
-  padding-bottom: 12px;
-  display: flex;
-  align-items: flex-end;
+.story-continue[aria-hidden='true'] {
+  opacity: 0;
+  translate: 0 4px;
+  pointer-events: none;
 }
 
-/* Comfort crowd map */
+.story-screen-body.india-story-body {
+  gap: 10px;
+}
+
+.india-story-body .story-header-center,
+.india-map-stats,
+.india-map-focus-note,
 .comfort-step-note {
-  margin: var(--space-1) auto 0;
-  font-size: 14.5px;
+  flex: none;
+}
+
+.india-dot-map {
+  display: block;
+  width: 100%;
+  height: clamp(144px, 27svh, 242px);
+  flex: none;
+  margin: auto 0;
+  overflow: visible;
+}
+
+.india-map-dot {
+  fill: #a6e4af;
+  opacity: 0.68;
+  animation: india-dot-light 440ms ease-out backwards;
+  animation-delay: var(--dot-light-delay);
+  transition: opacity 650ms ease, fill 650ms ease;
+}
+
+.india-dot-map[data-mode='subset'] .india-map-dot {
+  opacity: 0.23;
+  fill: #93aaa0;
+}
+
+.india-dot-map[data-mode='subset'] .india-map-dot--subset {
+  opacity: 1;
+  fill: #ccff94;
+  filter: drop-shadow(0 0 3px #8ce688);
+}
+
+.india-dot-map[data-mode='peers'] .india-map-dot {
+  opacity: 0.55;
+}
+
+@keyframes india-dot-light {
+  from { opacity: 0.06; }
+}
+
+.india-map-beacon {
+  animation: india-dot-light 500ms ease-out backwards;
+  color: #deffc6;
+}
+
+.india-map-beacon-halo {
+  fill: rgba(126, 217, 87, 0.21);
+  stroke: rgba(194, 252, 158, 0.72);
+  animation: india-beacon-pulse 2.7s ease-in-out infinite alternate;
+}
+
+.india-map-beacon-core {
+  fill: #f0ffda;
+  filter: drop-shadow(0 0 6px #afe989);
+}
+
+.india-map-beacon path {
+  stroke: currentColor;
+  opacity: 0.58;
+}
+
+.india-map-beacon text {
+  fill: currentColor;
+  font-size: 11px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #101813;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+@keyframes india-beacon-pulse {
+  from { opacity: 0.53; }
+  to { opacity: 1; }
+}
+
+.india-map-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+}
+
+.india-map-callout {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
   line-height: 1.4;
-  font-weight: 600;
+  transition: opacity 540ms ease, translate 540ms ease;
+}
+
+.india-map-callout[data-visible='false'] {
+  opacity: 0;
+  translate: 0 5px;
+}
+
+.india-map-callout strong {
+  display: block;
+  font-size: clamp(18px, 5vw, 23px);
   color: var(--accent-green);
 }
 
-.crowd-map-card {
-  position: relative;
-  width: 100%;
-  margin: auto 0;
-  background: #121713;
-  border: 1px solid rgba(126, 217, 87, 0.2);
-  border-radius: 20px;
-  padding: 10px;
-  overflow: hidden;
+.india-map-focus-note,
+.comfort-step-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--text-secondary);
 }
 
-.crowd-beacon-overlay {
-  position: absolute;
-  inset: 10px;
-}
-
-.crowd-beacon-btn {
-  position: absolute;
-  width: var(--tap-min);
-  height: var(--tap-min);
-  transform: translate(-50%, -50%);
-  background: transparent;
-  border: none;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.crowd-beacon-core {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.35);
-  border: 2px solid rgba(255, 255, 255, 0.6);
-  transition: transform 0.18s ease, opacity 0.18s ease;
-}
-
-.crowd-beacon-btn--active .crowd-beacon-core {
-  background: var(--accent-green);
-  border-color: #ffffff;
-  box-shadow: 0 0 14px var(--accent-green);
-  transform: scale(1.15);
+.comfort-step-note {
+  color: var(--accent-green);
+  font-weight: 600;
 }
 
 /* How Rega Helps swipeable cards */
@@ -3425,18 +3493,25 @@ button:focus-visible,
 
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
+  .fear2-chip-face,
+  .india-map-dot,
+  .india-map-beacon,
+  .india-map-beacon-halo {
+    animation: none;
+  }
+
   .option-card,
   .btn-primary,
   .shield-hold-btn-120,
   .ping-interrupt-btn,
-  .crowd-beacon-core,
   .carousel-dot,
   .toggle-knob,
   .fear-backdrop-layer,
   .fear-dynamic-accent,
-  .fear-status-caption,
-  .fear2-magnet-stage,
-  .focus-line-card,
+  .fear-reserved-copy > *,
+  .india-map-dot,
+  .india-map-callout,
+  .story-continue,
   .focus-status-badge {
     transition: none !important;
   }

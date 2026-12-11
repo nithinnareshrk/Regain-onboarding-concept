@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
+import { StoryContinue } from '../components/StoryContinue';
 import { useRegaDock } from '../context/RegaDockContext';
 import {
   getExamDisplayName,
@@ -78,38 +79,36 @@ export function Fear3Screen({
 
   const allSilencedRef = useRef(allSilenced);
   const safeTransitionStartRef = useRef<number | null>(null);
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
     allSilencedRef.current = allSilenced;
-    if (allSilenced && safeTransitionStartRef.current === null) {
-      safeTransitionStartRef.current = performance.now();
-    } else if (!allSilenced) {
-      safeTransitionStartRef.current = null;
-    }
+    safeTransitionStartRef.current = allSilenced ? performance.now() : null;
     onSafeChange?.(allSilenced);
+    if (!allSilenced) {
+      setSettled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSettled(true), TRANSITION_MS);
+    return () => window.clearTimeout(timer);
   }, [allSilenced, onSafeChange]);
 
-  useEffect(() => {
-    return () => {
-      onSafeChange?.(false);
-    };
-  }, [onSafeChange]);
+  useEffect(() => () => onSafeChange?.(false), [onSafeChange]);
 
   useRegaDock({
     visible: true,
     expression: allSilenced ? 'smile' : 'concerned',
-    gestureSeq: allSilenced ? 1 : 0,
-    gestureMode: 'bounce',
   });
 
   const silencedRef = useRef(silenced);
   silencedRef.current = silenced;
 
+  const redrawReducedRef = useRef<(() => void) | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const severityRef = useRef<Record<PingKey, number>>({
-    reels: 0.85,
-    messages: 0.65,
-    notifications: 0.78,
+    reels: 0,
+    messages: 0,
+    notifications: 0,
   });
 
   const togglePing = (id: PingKey) => {
@@ -124,8 +123,8 @@ export function Fear3Screen({
 
     const w = 310;
     const h = 132;
-    const focusY = 56;
-    const padX = 14;
+    const focusY = 59;
+    const padX = 3;
     const usableW = w - padX * 2;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -169,7 +168,7 @@ export function Fear3Screen({
 
       for (const src of PING_SOURCES) {
         const isSilenced = silencedRef.current[src.id];
-        const laneX = padX + src.anchorRatio * usableW;
+        const laneX = src.anchorRatio * w;
 
         if (prefersReduced) {
           severityRef.current[src.id] = isSilenced ? 0 : 0.85;
@@ -188,8 +187,8 @@ export function Fear3Screen({
           const impactTime = cycle - 0.32;
           const dropProgress = !isSilenced && cycle < 0.32 ? cycle / 0.32 : -1;
           const impulse =
-            !isSilenced && impactTime >= 0 ? Math.exp(-impactTime * 1.65) : 0;
-          const target = isSilenced ? 0 : Math.max(0.24, impulse);
+            !isSilenced && impactTime >= 0 ? Math.exp(-impactTime * 2.4) : 0;
+          const target = isSilenced ? 0 : impulse;
           const cur = severityRef.current[src.id];
           // 600ms smooth ease-out healing when silenced
           const lerpSpeed = isSilenced
@@ -265,9 +264,14 @@ export function Fear3Screen({
         ctx.setLineDash([]);
 
         if (ls.dropProgress >= 0) {
-          const py = 12 + ls.dropProgress * (focusY - 12);
+          const py = 12 + ls.dropProgress ** 2 * (focusY - 12);
+          ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ef9b90';
+          ctx.fillText(ls.label, ls.x, Math.max(10, py - 15));
+
           ctx.beginPath();
-          ctx.moveTo(ls.x, Math.max(10, py - 14));
+          ctx.moveTo(ls.x, Math.max(10, py - 11));
           ctx.lineTo(ls.x, py);
           ctx.strokeStyle = 'rgba(224, 107, 92, 0.55)';
           ctx.lineWidth = 2;
@@ -378,16 +382,27 @@ export function Fear3Screen({
 
       ctx.restore();
 
-      if (!prefersReduced || (allSilencedRef.current && safeBlend < 1)) {
+      if (!prefersReduced) {
         rafId = requestAnimationFrame(draw);
       }
     };
 
-    rafId = requestAnimationFrame(draw);
+    if (prefersReduced) {
+      redrawReducedRef.current = () => draw(performance.now());
+      redrawReducedRef.current();
+    } else {
+      rafId = requestAnimationFrame(draw);
+    }
     return () => {
+      redrawReducedRef.current = null;
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [allSilenced, prefersReduced]);
+  }, [prefersReduced]);
+
+  useEffect(() => {
+    // In reduced motion the canvas draws one frame on each mute change.
+    if (prefersReduced) redrawReducedRef.current?.();
+  }, [prefersReduced, silenced]);
 
   const isYesPath = examPreparing === 'yes';
   const examName = getExamDisplayName(exam, customExamLabel);
@@ -397,59 +412,24 @@ export function Fear3Screen({
       className="screen-container fear-convertible-screen"
       data-state={allSilenced ? 'safe' : 'concern'}
     >
-      <div className="interruption-screen-body">
-        <div className="story-header-center fear-crossfade-header">
-          <AnimatePresence mode="wait" initial={false}>
-            {allSilenced ? (
-              <motion.div
-                key="fear3-safe-copy"
-                initial={prefersReduced ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={prefersReduced ? undefined : { opacity: 0 }}
-                transition={{
-                  duration: prefersReduced ? 0 : 0.6,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-              >
-                <h1 className="headline-lg">
-                  <span className="fear-dynamic-accent">Quiet locked in.</span> Now
-                  you can actually hear yourself think.
-                </h1>
-                <p className="subline">
-                  All those pings are silenced. Your focus line is steady.
-                </p>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="fear3-concern-copy"
-                initial={false}
-                animate={{ opacity: 1 }}
-                exit={prefersReduced ? undefined : { opacity: 0 }}
-                transition={{
-                  duration: prefersReduced ? 0 : 0.3,
-                  ease: 'easeOut',
-                }}
-              >
-                <h1 className="headline-lg">
-                  {isYesPath ? (
-                    <>
-                      Your <span className="fear-dynamic-accent">{examName}</span> prep
-                      needs steady focus.
-                    </>
-                  ) : (
-                    <>
-                      Your <span className="fear-dynamic-accent">goals</span> need
-                      steady focus.
-                    </>
-                  )}
-                </h1>
-                <p className="subline">Every scroll makes it harder to get back.</p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+      <div className="story-screen-body fear-interaction-body">
+        <div className="story-header-center fear-reserved-copy">
+          <div aria-hidden={allSilenced}>
+            <h1 className="headline-lg">
+              Your <span className="fear-dynamic-accent">{isYesPath ? examName : 'goals'}</span>
+              {isYesPath ? ' prep needs steady focus.' : ' need steady focus.'}
+            </h1>
+            <p className="subline">Every scroll makes it harder to get back.</p>
+          </div>
+          <div aria-hidden={!allSilenced}>
+            <h1 className="headline-lg">
+              <span className="fear-dynamic-accent">Quiet locked in.</span> Now you can actually hear yourself think.
+            </h1>
+            <p className="subline">All those pings are silenced. Your focus line is steady.</p>
+          </div>
         </div>
 
-        <div className="focus-line-card">
+        <div className="focus-line-stage">
           <div className="focus-card-status-row">
             <span
               className={`focus-status-badge ${
@@ -471,7 +451,6 @@ export function Fear3Screen({
           <canvas
             ref={canvasRef}
             className="focus-wave-canvas"
-            style={{ width: '100%', height: 'auto', aspectRatio: '310 / 132', display: 'block' }}
             role="img"
             aria-label="Steady green focus line pulled downward into red focus drops by unsilenced app pings"
           />
@@ -517,19 +496,13 @@ export function Fear3Screen({
             })}
           </div>
 
-          <p className="interruption-card-hint">
-            {allSilenced
-              ? 'All pings muted — your focus line stays green and steady'
-              : 'Tap each ping above to silence it'}
-          </p>
+        </div>
+        <div className="fear-reserved-copy fear-status-caption" aria-live="polite">
+          <p aria-hidden={allSilenced}>Tap each ping above to silence it.</p>
+          <p aria-hidden={!allSilenced}>All pings muted. Your focus line is steady.</p>
         </div>
       </div>
-
-      <div className="screen-footer">
-        <button type="button" className="btn-primary" onClick={onNext}>
-          Continue
-        </button>
-      </div>
+      <StoryContinue ready={allSilenced && (Boolean(prefersReduced) || settled)} onNext={onNext} />
     </div>
   );
 }
