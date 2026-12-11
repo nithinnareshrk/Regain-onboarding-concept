@@ -332,7 +332,7 @@ export function ScheduleScreen({
                     })}
                   </div>
                 ) : (
-                  <div className="second-slot-single-preview">
+                  <div className={`second-slot-single-preview${secondSchedule ? ' second-slot-chip--selected' : ''}`}>
                     <span className="second-slot-single-time">
                       {secondSuggestion.suggestedOption.label}
                     </span>

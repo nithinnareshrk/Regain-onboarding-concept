@@ -42,9 +42,9 @@ export const IndiaDotMap = memo(function IndiaDotMap({
     >
       <defs>
         <radialGradient id={glowId}>
-          <stop stopColor="#ff4d4d" stopOpacity=".8" />
-          <stop offset=".45" stopColor="#ff4d4d" stopOpacity=".25" />
-          <stop offset="1" stopColor="#ff4d4d" stopOpacity="0" />
+          <stop stopColor="var(--india-highlight)" stopOpacity=".8" />
+          <stop offset=".45" stopColor="var(--india-highlight)" stopOpacity=".25" />
+          <stop offset="1" stopColor="var(--india-highlight)" stopOpacity="0" />
         </radialGradient>
       </defs>
       <g className="india-dot-map-field">

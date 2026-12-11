@@ -862,12 +862,15 @@ button:focus-visible,
   transform: scale(0.99);
 }
 
-.option-card--selected {
+.option-card--selected,
+.second-slot-card .second-slot-chip--selected {
   background: var(--bg-selected);
   border-color: var(--border-selected);
+  color: var(--text-primary);
 }
 
-.option-card--selected:hover {
+.option-card--selected:hover,
+.second-slot-card button.second-slot-chip--selected:hover {
   background: #182b1f;
   border-color: var(--accent-green);
 }
@@ -1015,12 +1018,6 @@ button:focus-visible,
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease;
-}
-
-.second-slot-chip--selected {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
 }
 
 .second-slot-chip-star {
@@ -1990,6 +1987,7 @@ button:focus-visible,
 }
 
 .india-dot-map {
+  --india-highlight: #ff4d4d;
   display: block;
   width: 100%;
   height: clamp(175px, 36.5svh, 318px);
@@ -2012,7 +2010,11 @@ button:focus-visible,
 
 .india-dot-map[data-mode='subset'] .india-map-dot--subset,
 .india-dot-map[data-mode='peers'] .india-map-dot--subset {
-  fill: #ff4d4d;
+  fill: var(--india-highlight);
+}
+
+.india-dot-map[data-mode='peers'] {
+  --india-highlight: #22c55e;
 }
 
 .india-dot-map[data-mode='peers'] .india-map-dot--subset {
