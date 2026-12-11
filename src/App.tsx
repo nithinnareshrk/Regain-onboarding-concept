@@ -490,7 +490,7 @@ function OnboardingFrameShell() {
           <Fear2Screen
             distractions={answers.distractions}
             peak={answers.peak}
-            onSafeChange={setFear2Safe}
+            allCleared={fear2Safe}
             onNext={goNext}
           />
         );
@@ -624,6 +624,10 @@ function OnboardingFrameShell() {
           } as CSSProperties
         }
         aria-label="Regain onboarding prototype"
+        onClick={currentScreenId === 'fear-2' && !fear2Safe ? (event) => {
+          if (event.target instanceof Element && event.target.closest('.top-nav-row button')) return;
+          setFear2Safe(true);
+        } : undefined}
       >
         {/* Two-layer opacity crossfade on Fear 2 & Fear 3; standard backdrop elsewhere */}
         {isConvertibleFearScreen ? (

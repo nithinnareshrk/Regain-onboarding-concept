@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { DistractionIcon } from '../components/DistractionIcon';
 import { OpenStudyBook } from '../components/OpenStudyBook';
@@ -9,22 +9,15 @@ import { DISTRACTION_OPTIONS, formatPeakPhrase, type DistractionId, type PeakId 
 interface Fear2ScreenProps {
   distractions: DistractionId[];
   peak: PeakId[];
-  onSafeChange?: (safe: boolean) => void;
+  allCleared: boolean;
   onNext: () => void;
 }
 
-export function Fear2Screen({ distractions, peak, onSafeChange, onNext }: Fear2ScreenProps) {
+export function Fear2Screen({ distractions, peak, allCleared, onNext }: Fear2ScreenProps) {
   const reducedMotion = useReducedMotion();
-  const [dismissedIds, setDismissedIds] = useState<DistractionId[]>([]);
   const [exitsComplete, setExitsComplete] = useState(false);
   const orderedIds = [...new Set([...distractions, ...DISTRACTION_OPTIONS.map(({ id }) => id)])];
-  const allCleared = dismissedIds.length === orderedIds.length;
   const peakPhrase = formatPeakPhrase(peak);
-
-  useEffect(() => {
-    onSafeChange?.(allCleared);
-    return () => onSafeChange?.(false);
-  }, [allCleared, onSafeChange]);
 
   useRegaDock({
     visible: true,
@@ -53,64 +46,68 @@ export function Fear2Screen({ distractions, peak, onSafeChange, onNext }: Fear2S
           </div>
         </div>
 
-        <div className="fear2-float-stage" role="group" aria-label="Distractions">
+        <div className="fear2-float-stage">
           <OpenStudyBook />
-          <AnimatePresence initial={false} onExitComplete={() => {
-            if (allCleared) setExitsComplete(true);
-          }}>
-            {orderedIds.map((id, index) => {
-              if (dismissedIds.includes(id)) return null;
-              const label = id === 'shorts' ? 'Shorts & Reels' : DISTRACTION_OPTIONS.find((option) => option.id === id)?.label;
-              return (
-                <motion.div
-                  key={id}
-                  className="fear2-chip-slot"
-                  data-book-slot={index + 1}
-                  style={{ gridArea: `slot${index + 1}` }}
-                  exit="cleared"
-                  variants={{ cleared: { pointerEvents: 'none' } }}
-                >
-                  <button
-                    type="button"
-                    className="fear2-float-chip"
-                    onClick={() => setDismissedIds((prev) => prev.includes(id) ? prev : [...prev, id])}
+          <div
+            className="fear2-tag-grid"
+            role="group"
+            aria-label="Distractions"
+            {...(allCleared ? { inert: '' } : {})}
+          >
+            <AnimatePresence initial={false} onExitComplete={() => setExitsComplete(true)}>
+              {!allCleared && orderedIds.map((id, index) => {
+                const delay = index * 0.045;
+                const label = id === 'shorts' ? 'Shorts & Reels' : DISTRACTION_OPTIONS.find((option) => option.id === id)?.label;
+                return (
+                  <motion.div
+                    key={id}
+                    className="fear2-chip-slot"
+                    data-book-slot={index + 1}
+                    style={{ gridArea: `slot${index + 1}` }}
+                    exit="cleared"
                   >
-                    <motion.span
-                      className="fear2-chip-face"
-                      variants={{
-                        cleared: {
-                          opacity: 0,
-                          scale: reducedMotion ? 1 : 0.85,
-                          filter: reducedMotion ? 'none' : 'blur(6px)',
-                          transition: { duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] },
-                        },
-                      }}
-                    >
-                      <DistractionIcon id={id} size={15} />
-                      <span>{label}</span>
-                    </motion.span>
-                  </button>
-                  {!reducedMotion && (
-                    <motion.span
-                      className="book-clear-ripple"
-                      aria-hidden="true"
-                      variants={{
-                        cleared: {
-                          opacity: [0, 0.65, 0],
-                          scale: [0.82, 1.14],
-                          transition: { duration: 0.22, ease: 'easeOut' },
-                        },
-                      }}
-                    />
-                  )}
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+                    <button type="button" className="fear2-float-chip">
+                      <motion.span
+                        className="fear2-chip-face"
+                        variants={{
+                          cleared: {
+                            opacity: 0,
+                            scale: reducedMotion ? 1 : 0.85,
+                            filter: reducedMotion ? 'none' : 'blur(6px)',
+                            transition: {
+                              delay: reducedMotion ? 0 : delay,
+                              duration: reducedMotion ? 0 : 0.22,
+                              ease: [0.22, 1, 0.36, 1],
+                            },
+                          },
+                        }}
+                      >
+                        <DistractionIcon id={id} size={15} />
+                        <span>{label}</span>
+                      </motion.span>
+                    </button>
+                    {!reducedMotion && (
+                      <motion.span
+                        className="book-clear-ripple"
+                        aria-hidden="true"
+                        variants={{
+                          cleared: {
+                            opacity: [0, 0.65, 0],
+                            scale: [0.82, 1.14],
+                            transition: { delay, duration: 0.22, ease: 'easeOut' },
+                          },
+                        }}
+                      />
+                    )}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
         </div>
 
         <div className="fear-reserved-copy fear-status-caption" aria-live="polite">
-          <p aria-hidden={allCleared}>Tap each distraction to clear it.</p>
+          <p aria-hidden={allCleared}>Tap anywhere to clear distractions.</p>
           <p aria-hidden={!allCleared}>All distractions cleared.</p>
         </div>
       </div>

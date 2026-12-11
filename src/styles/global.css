@@ -1698,12 +1698,21 @@ button:focus-visible,
   position: relative;
   isolation: isolate;
   height: 180px;
+}
+
+.fear2-tag-grid {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-areas: 'slot1 slot2' 'slot5 slot5' 'slot3 slot4';
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(3, 1fr);
   column-gap: 8px;
   padding-inline: 4px;
+}
+
+.fear2-tag-grid[inert] {
+  pointer-events: none;
 }
 
 .open-study-book {
