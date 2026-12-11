@@ -105,12 +105,6 @@ export function Fear3Screen({
 
   const redrawReducedRef = useRef<(() => void) | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const severityRef = useRef<Record<PingKey, number>>({
-    reels: 0,
-    messages: 0,
-    notifications: 0,
-  });
-
   const togglePing = (id: PingKey) => {
     setSilenced((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -124,7 +118,7 @@ export function Fear3Screen({
     const w = 310;
     const h = 132;
     const focusY = 59;
-    const padX = 3;
+    const padX = 10;
     const usableW = w - padX * 2;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -134,9 +128,10 @@ export function Fear3Screen({
     let rafId: number | null = null;
     const startTime = performance.now();
     let lastTime = startTime;
+    const springs = PING_SOURCES.map(() => ({ position: 0, velocity: 0 }));
 
     const draw = (now: number) => {
-      const dt = Math.min(64, now - lastTime);
+      const dt = Math.min(48, now - lastTime) / 1000;
       lastTime = now;
       const elapsedSec = (now - startTime) / 1000;
 
@@ -156,7 +151,6 @@ export function Fear3Screen({
 
       const knockPeriod = 2.55;
       const laneStates: Array<{
-        id: PingKey;
         label: string;
         x: number;
         dropY: number;
@@ -166,14 +160,12 @@ export function Fear3Screen({
         ringPhase: number;
       }> = [];
 
-      for (const src of PING_SOURCES) {
+      for (const [index, src] of PING_SOURCES.entries()) {
         const isSilenced = silencedRef.current[src.id];
         const laneX = src.anchorRatio * w;
 
         if (prefersReduced) {
-          severityRef.current[src.id] = isSilenced ? 0 : 0.85;
           laneStates.push({
-            id: src.id,
             label: src.label,
             x: laneX,
             dropY: isSilenced ? 0 : 36,
@@ -188,30 +180,21 @@ export function Fear3Screen({
           const dropProgress = !isSilenced && cycle < 0.32 ? cycle / 0.32 : -1;
           const impulse =
             !isSilenced && impactTime >= 0 ? Math.exp(-impactTime * 2.4) : 0;
-          const target = isSilenced ? 0 : impulse;
-          const cur = severityRef.current[src.id];
-          // 600ms smooth ease-out healing when silenced
-          const lerpSpeed = isSilenced
-            ? 0.0085
-            : impactTime >= 0 && impactTime < 0.14
-            ? 0.045
-            : 0.016;
-          const next = cur + (target - cur) * Math.min(1, dt * lerpSpeed);
-          severityRef.current[src.id] = allSilencedRef.current
-            ? next * (1 - safeBlend * 0.35)
-            : next;
-
-          const effectiveSev = allSilencedRef.current
-            ? severityRef.current[src.id] * (1 - safeBlend)
-            : severityRef.current[src.id];
+          const spring = springs[index];
+          // Substeps keep the damped spring stable even when frames arrive late.
+          const steps = Math.max(1, Math.ceil(dt / 0.008));
+          const step = dt / steps;
+          for (let tick = 0; tick < steps; tick++) {
+            spring.velocity += ((impulse - spring.position) * 460 - spring.velocity * 31) * step;
+            spring.position += spring.velocity * step;
+          }
 
           laneStates.push({
-            id: src.id,
             label: src.label,
             x: laneX,
-            dropY: effectiveSev * 42,
+            dropY: spring.position * 42,
             isSilenced,
-            heat: Math.min(1, effectiveSev * 1.35) * (1 - safeBlend),
+            heat: Math.min(1, Math.max(0, spring.position * 1.35)) * (1 - safeBlend),
             dropProgress,
             ringPhase:
               !isSilenced && impactTime >= 0 && impactTime < 0.72
@@ -313,8 +296,8 @@ export function Fear3Screen({
       const baseRedMix = 1 - safeBlend;
       const samples = 84;
       const sigma2 = 2 * 20 * 20;
-      let prevX = padX;
-      let prevY = focusY;
+      const curve: { x: number; y: number; heat: number }[] = [];
+      const activeShare = activeCountFromRef(silencedRef.current) / 3;
 
       for (let s = 0; s <= samples; s++) {
         const ratio = s / samples;
@@ -322,7 +305,7 @@ export function Fear3Screen({
 
         const calmRipple = prefersReduced
           ? 0
-          : Math.sin(ratio * Math.PI * 2 - elapsedSec * 1.9) * 0.85;
+          : Math.sin(ratio * Math.PI * 2 - elapsedSec * 1.9) * lerp(0.85, 0.42, safeBlend);
 
         let dip = 0;
         let localHeat = 0;
@@ -337,35 +320,66 @@ export function Fear3Screen({
         // Keep line warm-tinted while pings remain, healing completely to pure lime-green as safeBlend -> 1
         const effectiveRedness = Math.min(
           1,
-          Math.max(localHeat, baseRedMix * 0.32 * (activeCountFromRef(silencedRef.current) / 3))
+          Math.max(localHeat, baseRedMix * 0.27 * activeShare)
         ) * baseRedMix;
 
-        const y = focusY + calmRipple + dip;
-
-        if (s > 0) {
-          const r = Math.round(lerp(126, 224, effectiveRedness));
-          const g = Math.round(lerp(217, 107, effectiveRedness));
-          const b = Math.round(lerp(87, 92, effectiveRedness));
-
-          ctx.beginPath();
-          ctx.moveTo(prevX, prevY);
-          ctx.lineTo(x, y);
-          ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
-          ctx.lineWidth = 3.2;
-          ctx.lineCap = 'round';
-          ctx.stroke();
-        }
-
-        prevX = x;
-        prevY = y;
+        curve.push({ x, y: focusY + calmRipple + dip, heat: effectiveRedness });
       }
+
+      const traceCurve = () => {
+        ctx.beginPath();
+        ctx.moveTo(curve[0].x, curve[0].y);
+        for (const { x, y } of curve.slice(1)) ctx.lineTo(x, y);
+      };
+
+      const bed = ctx.createLinearGradient(0, focusY - 5, 0, h - 2);
+      bed.addColorStop(0, `rgba(${lerp(223, 34, safeBlend)}, ${lerp(92, 197, safeBlend)}, ${lerp(92, 94, safeBlend)}, 0.26)`);
+      bed.addColorStop(1, 'rgba(18, 46, 32, 0)');
+      traceCurve();
+      ctx.lineTo(w - padX, h);
+      ctx.lineTo(padX, h);
+      ctx.closePath();
+      ctx.fillStyle = bed;
+      ctx.fill();
+
+      traceCurve();
+      ctx.strokeStyle = `rgba(52, 222, 141, ${lerp(0.12, 0.25, safeBlend)})`;
+      ctx.lineWidth = 7;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      for (let index = 1; index < curve.length; index++) {
+        const previous = curve[index - 1];
+        const current = curve[index];
+        const r = Math.round(lerp(78, 255, current.heat));
+        const g = Math.round(lerp(224, 100, current.heat));
+        const b = Math.round(lerp(153, 112, current.heat));
+        ctx.beginPath();
+        ctx.moveTo(previous.x, previous.y);
+        ctx.lineTo(current.x, current.y);
+        ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+        ctx.lineWidth = 2.05;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+
+      const leading = curve[curve.length - 1];
+      const bloom = ctx.createRadialGradient(leading.x, leading.y, 0, leading.x, leading.y, 9);
+      bloom.addColorStop(0, 'rgba(115, 255, 183, .6)');
+      bloom.addColorStop(1, 'rgba(34, 197, 94, 0)');
+      ctx.fillStyle = bloom;
+      ctx.fillRect(leading.x - 9, leading.y - 9, 18, 18);
+      ctx.beginPath();
+      ctx.arc(leading.x, leading.y, 2.35, 0, Math.PI * 2);
+      ctx.fillStyle = '#c9ffe4';
+      ctx.fill();
 
       for (const ls of laneStates) {
         const nodeY = focusY + ls.dropY;
         const nodeRed = ls.isSilenced ? 0 : Math.max(0.6, ls.heat) * baseRedMix;
-        const r = Math.round(lerp(126, 224, nodeRed));
-        const g = Math.round(lerp(217, 107, nodeRed));
-        const b = Math.round(lerp(87, 92, nodeRed));
+        const r = Math.round(lerp(78, 255, nodeRed));
+        const g = Math.round(lerp(224, 100, nodeRed));
+        const b = Math.round(lerp(153, 112, nodeRed));
 
         ctx.beginPath();
         ctx.arc(ls.x, nodeY, ls.isSilenced ? 3.8 : 4.5, 0, Math.PI * 2);
@@ -468,8 +482,13 @@ export function Fear3Screen({
                   onClick={() => togglePing(ping.id)}
                   aria-pressed={isSilenced}
                 >
-                  {isSilenced ? (
+                  <span className="ping-pill-symbol" aria-hidden="true">
+                    <span className="ping-pill-live">
+                      <span className="ping-live-dot" />
+                      <PingChipIcon id={ping.id} />
+                    </span>
                     <svg
+                      className="ping-check"
                       width="13"
                       height="13"
                       viewBox="0 0 16 16"
@@ -478,18 +497,14 @@ export function Fear3Screen({
                     >
                       <path
                         d="M3.2 8.4L6.4 11.6L12.8 4.8"
+                        pathLength="1"
                         stroke="currentColor"
                         strokeWidth="2.4"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />
                     </svg>
-                  ) : (
-                    <>
-                      <span className="ping-live-dot" aria-hidden="true" />
-                      <PingChipIcon id={ping.id} />
-                    </>
-                  )}
+                  </span>
                   <span>{ping.label}</span>
                 </button>
               );

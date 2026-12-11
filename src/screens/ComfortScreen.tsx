@@ -3,13 +3,16 @@ import { useReducedMotion } from 'framer-motion';
 import { IndiaDotMap } from '../components/IndiaDotMap';
 import { StoryContinue } from '../components/StoryContinue';
 import { useRegaDock } from '../context/RegaDockContext';
+import { getBoardComparison } from '../data/examStats';
+import type { ExamId } from '../types/onboarding';
 import { audioManager } from '../utils/audioManager';
 
 interface ComfortScreenProps {
+  exam: ExamId | null;
   onNext: () => void;
 }
 
-export function ComfortScreen({ onNext }: ComfortScreenProps) {
+export function ComfortScreen({ exam, onNext }: ComfortScreenProps) {
   const reducedMotion = useReducedMotion();
   const [beaconVisible, setBeaconVisible] = useState(false);
   const [ready, setReady] = useState(false);
@@ -44,7 +47,7 @@ export function ComfortScreen({ onNext }: ComfortScreenProps) {
           </h1>
           <p className="subline">You&apos;re not alone. 5M+ students use Regain to stay focused.</p>
         </div>
-        <IndiaDotMap mode="peers" beaconVisible={Boolean(reducedMotion) || beaconVisible} />
+        <IndiaDotMap mode="peers" subsetPercent={getBoardComparison(exam).subsetPercent} beaconVisible={Boolean(reducedMotion) || beaconVisible} />
         <p className="comfort-step-note">Coming here is already a good first step.</p>
       </div>
       <StoryContinue ready={Boolean(reducedMotion) || ready} onNext={onNext} />

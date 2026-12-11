@@ -1609,6 +1609,31 @@ button:focus-visible,
 /* Stable interaction slots for the distraction and focus-line screens. */
 .fear-convertible-screen {
   --fear-accent: var(--accent-warm-red);
+  position: relative;
+  isolation: isolate;
+}
+
+.fear-convertible-screen::before,
+.fear-convertible-screen::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 15% 0 13%;
+  pointer-events: none;
+}
+
+.fear-convertible-screen::before {
+  background: radial-gradient(ellipse at 50% 53%, rgba(155, 53, 58, .15), transparent 65%);
+}
+
+.fear-convertible-screen::after {
+  background: radial-gradient(ellipse at 50% 55%, rgba(31, 125, 83, .18), rgba(153, 101, 55, .06) 45%, transparent 66%);
+  opacity: 0;
+  transition: opacity 750ms ease;
+}
+
+.fear-convertible-screen[data-state='safe']::after {
+  opacity: 1;
 }
 
 .fear-convertible-screen[data-state='safe'] {
@@ -1673,6 +1698,8 @@ button:focus-visible,
 }
 
 .fear2-float-stage {
+  position: relative;
+  isolation: isolate;
   height: 180px;
   display: grid;
   grid-template-areas: 'slot1 slot2' 'slot5 slot5' 'slot3 slot4';
@@ -1682,14 +1709,47 @@ button:focus-visible,
   padding-inline: 4px;
 }
 
+.open-study-book {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.book-focus-light {
+  opacity: 0;
+  transition: opacity 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.book-pages {
+  transition: filter 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fear-convertible-screen[data-state='safe'] .book-focus-light {
+  opacity: 1;
+}
+
+.fear-convertible-screen[data-state='safe'] .book-pages {
+  filter: brightness(1.55) drop-shadow(0 0 3px rgba(245, 196, 127, 0.32));
+}
+
 .fear2-chip-slot {
+  position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
 }
 
+.fear2-chip-slot[data-book-slot='1'] { --book-chip-tilt: -3deg; }
+.fear2-chip-slot[data-book-slot='2'] { --book-chip-tilt: 4deg; }
+.fear2-chip-slot[data-book-slot='3'] { --book-chip-tilt: 2deg; }
+.fear2-chip-slot[data-book-slot='4'] { --book-chip-tilt: -2deg; }
+.fear2-chip-slot[data-book-slot='5'] { --book-chip-tilt: 1deg; }
+
 .fear2-float-chip {
   display: grid;
+  grid-area: 1 / 1;
   min-height: var(--tap-min);
   max-width: 100%;
   padding: 0;
@@ -1705,35 +1765,63 @@ button:focus-visible,
   gap: 5px;
   padding: 6px clamp(5px, 1.6vw, 11px);
   border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  border: 1px solid rgba(224, 107, 92, 0.4);
+  rotate: var(--book-chip-tilt);
+  background: linear-gradient(155deg, rgba(68, 55, 59, .83), rgba(26, 23, 28, .89));
+  border: 1px solid rgba(241, 163, 148, .21);
+  border-top-color: rgba(255, 255, 255, .20);
+  box-shadow: 0 7px 14px rgba(6, 4, 7, .5), inset 0 1px rgba(255, 255, 255, .06);
+  backdrop-filter: blur(9px);
   color: var(--text-primary);
   font-size: clamp(11px, 3.3vw, 13px);
   font-weight: 600;
   text-align: center;
-  animation: distraction-drift 3.8s ease-in-out infinite alternate;
-}
-
-.fear2-chip-slot[data-alternate-drift='true'] .fear2-chip-face {
-  animation-direction: alternate-reverse;
-  animation-duration: 4.4s;
 }
 
 .fear2-float-chip svg {
   flex: none;
-  color: var(--accent-warm-red);
+  color: #edab9d;
 }
 
-@keyframes distraction-drift {
-  from { transform: translateY(-3px); }
-  to { transform: translateY(3px); }
+.book-clear-ripple {
+  position: absolute;
+  z-index: -1;
+  inset: 7px 12%;
+  border: 1px solid rgba(251, 199, 150, .8);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 12px rgba(247, 164, 107, .23);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .focus-line-stage {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-rows: 28px clamp(92px, 16svh, 138px) var(--tap-min);
   align-items: center;
   gap: 7px;
+}
+
+.focus-line-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 35px 0 calc(var(--tap-min) + 7px);
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, .07);
+  border-top-color: rgba(255, 255, 255, .11);
+  border-radius: 15px;
+  background:
+    repeating-linear-gradient(to right, transparent 0 calc(16.66% - 1px), rgba(255, 255, 255, .035) calc(16.66% - 1px) 16.66%),
+    linear-gradient(160deg, rgba(107, 78, 86, .19), rgba(19, 32, 30, .38) 76%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .23), inset 0 1px rgba(255, 255, 255, .03);
+  transition: border-color 600ms ease, box-shadow 600ms ease;
+}
+
+.fear-convertible-screen[data-state='safe'] .focus-line-stage::before {
+  border-color: rgba(97, 222, 159, .19);
+  border-top-color: rgba(255, 255, 255, .12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .23), inset 0 0 35px rgba(34, 197, 94, .09);
 }
 
 .focus-card-status-row {
@@ -1797,8 +1885,10 @@ button:focus-visible,
 .ping-interrupt-btn {
   min-height: var(--tap-min);
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(224, 107, 92, 0.45);
-  background: rgba(224, 107, 92, 0.11);
+  border: 1px solid rgba(224, 107, 92, .29);
+  border-top-color: rgba(255, 255, 255, .13);
+  background: linear-gradient(170deg, rgba(224, 107, 92, .15), rgba(224, 107, 92, .055));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .055), 0 4px 12px rgba(0, 0, 0, .15);
   color: var(--text-primary);
   font-size: 11.5px;
   font-weight: 600;
@@ -1830,9 +1920,43 @@ button:focus-visible,
 }
 
 .ping-interrupt-btn--cleared {
-  border-color: rgba(126, 217, 87, 0.48);
-  background: rgba(126, 217, 87, 0.14);
-  color: var(--accent-green);
+  border-color: rgba(80, 191, 131, .23);
+  border-top-color: rgba(153, 225, 184, .18);
+  background: rgba(8, 32, 24, .84);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .52), 0 1px rgba(255, 255, 255, .045);
+  color: #81e6af;
+}
+
+.ping-pill-symbol {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  flex: none;
+}
+
+.ping-pill-symbol > * {
+  grid-area: 1 / 1;
+}
+
+.ping-pill-live {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: opacity 140ms ease;
+}
+
+.ping-interrupt-btn--cleared .ping-pill-live {
+  opacity: 0;
+}
+
+.ping-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.ping-interrupt-btn--cleared .ping-check path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 280ms cubic-bezier(0.22, 1, 0.36, 1) 60ms;
 }
 
 /* Shared map and reserved Continue slot. */
@@ -1857,76 +1981,108 @@ button:focus-visible,
   flex: none;
 }
 
+.india-story-body {
+  background: radial-gradient(ellipse at 50% 49%, rgba(113, 50, 57, .13), transparent 61%);
+}
+
+.india-story-body:has([data-mode='peers']) {
+  background: radial-gradient(ellipse at 46% 54%, rgba(23, 109, 70, .13), transparent 61%);
+}
+
 .india-dot-map {
   display: block;
   width: 100%;
-  height: clamp(144px, 27svh, 242px);
+  height: clamp(175px, 36.5svh, 318px);
   flex: none;
   margin: auto 0;
-  overflow: visible;
+  overflow: hidden;
 }
 
 .india-map-dot {
-  fill: #a6e4af;
-  opacity: 0.68;
-  animation: india-dot-light 440ms ease-out backwards;
-  animation-delay: var(--dot-light-delay);
-  transition: opacity 650ms ease, fill 650ms ease;
+  fill: rgba(255, 255, 255, .28);
+  opacity: 1;
+  animation: india-dot-form 1040ms cubic-bezier(0.18, 0.82, 0.22, 1) backwards;
+  animation-delay: var(--dot-delay);
+  transition: fill 580ms ease, opacity 580ms ease;
 }
 
 .india-dot-map[data-mode='subset'] .india-map-dot {
-  opacity: 0.23;
-  fill: #93aaa0;
+  fill: rgba(220, 230, 244, .22);
 }
 
-.india-dot-map[data-mode='subset'] .india-map-dot--subset {
-  opacity: 1;
-  fill: #ccff94;
-  filter: drop-shadow(0 0 3px #8ce688);
+.india-dot-map[data-mode='subset'] .india-map-dot--subset,
+.india-dot-map[data-mode='peers'] .india-map-dot--subset {
+  fill: #ff4d4d;
 }
 
-.india-dot-map[data-mode='peers'] .india-map-dot {
-  opacity: 0.55;
+.india-dot-map[data-mode='peers'] .india-map-dot--subset {
+  opacity: .66;
 }
 
-@keyframes india-dot-light {
-  from { opacity: 0.06; }
+.india-dot-bloom {
+  opacity: 0;
+  transition: opacity 640ms ease;
+  pointer-events: none;
+}
+
+.india-dot-map[data-mode='subset'] .india-dot-bloom { opacity: .9; }
+.india-dot-map[data-mode='peers'] .india-dot-bloom { opacity: .48; }
+
+@keyframes india-dot-form {
+  from {
+    opacity: 0;
+    transform: translate(var(--dot-x), var(--dot-y)) scale(.88);
+  }
 }
 
 .india-map-beacon {
-  animation: india-dot-light 500ms ease-out backwards;
-  color: #deffc6;
+  color: #adf6c9;
+  animation: india-beacon-in 420ms ease-out both;
 }
 
 .india-map-beacon-halo {
-  fill: rgba(126, 217, 87, 0.21);
-  stroke: rgba(194, 252, 158, 0.72);
-  animation: india-beacon-pulse 2.7s ease-in-out infinite alternate;
+  fill: rgba(34, 197, 94, .15);
 }
 
+.india-map-beacon-ring {
+  fill: none;
+  stroke: #22c55e;
+  stroke-width: .24;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: india-beacon-pulse 2.4s ease-out infinite;
+}
+
+.india-map-beacon-ring--echo { animation-delay: 1.2s; }
+
 .india-map-beacon-core {
-  fill: #f0ffda;
-  filter: drop-shadow(0 0 6px #afe989);
+  fill: #22c55e;
+  stroke: #a5ffc8;
+  stroke-width: .18;
+  filter: drop-shadow(0 0 .9px #22c55e);
 }
 
 .india-map-beacon path {
   stroke: currentColor;
-  opacity: 0.58;
+  stroke-width: .22;
+  opacity: .6;
 }
 
 .india-map-beacon text {
   fill: currentColor;
-  font-size: 11px;
+  font-size: 3.05px;
   font-weight: 700;
   paint-order: stroke;
-  stroke: #101813;
-  stroke-width: 4px;
+  stroke: #0c1713;
+  stroke-width: .85px;
   stroke-linejoin: round;
 }
 
+@keyframes india-beacon-in { from { opacity: 0; } }
+
 @keyframes india-beacon-pulse {
-  from { opacity: 0.53; }
-  to { opacity: 1; }
+  from { opacity: .9; scale: .62; }
+  to { opacity: 0; scale: 2.3; }
 }
 
 .india-map-stats {
@@ -1953,7 +2109,26 @@ button:focus-visible,
 .india-map-callout strong {
   display: block;
   font-size: clamp(18px, 5vw, 23px);
-  color: var(--accent-green);
+  font-variant-numeric: tabular-nums;
+  color: #edf1f7;
+}
+
+.india-map-callout:nth-child(2) strong {
+  color: #ff7478;
+  text-shadow: 0 0 16px rgba(255, 77, 77, .38);
+}
+
+.india-map-callout .india-map-counter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.india-map-counter > span {
+  grid-area: 1 / 1;
+}
+
+.india-map-counter-label {
+  opacity: 0;
 }
 
 .india-map-focus-note,
@@ -3493,10 +3668,9 @@ button:focus-visible,
 
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
-  .fear2-chip-face,
   .india-map-dot,
   .india-map-beacon,
-  .india-map-beacon-halo {
+  .india-map-beacon-ring {
     animation: none;
   }
 
@@ -3512,7 +3686,14 @@ button:focus-visible,
   .india-map-dot,
   .india-map-callout,
   .story-continue,
-  .focus-status-badge {
+  .focus-status-badge,
+  .focus-line-stage::before,
+  .fear-convertible-screen::after,
+  .book-focus-light,
+  .book-pages,
+  .ping-pill-live,
+  .ping-check path,
+  .india-dot-bloom {
     transition: none !important;
   }
 }

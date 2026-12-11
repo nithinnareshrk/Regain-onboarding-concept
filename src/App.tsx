@@ -505,7 +505,7 @@ function OnboardingFrameShell() {
           />
         );
       case 'comfort':
-        return <ComfortScreen onNext={goNext} />;
+        return <ComfortScreen exam={answers.exam} onNext={goNext} />;
       case 'rega-pitch':
         return <RegaPitchScreen onNext={goNext} />;
       case 'how-rega-helps':

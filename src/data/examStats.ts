@@ -91,3 +91,13 @@ export const EXAM_STATS: Record<StatsSupportedExamId, ExamStatEntry> = {
       "Fewer than 1,000 are recommended each year. That's about 0.2% of those who sit the prelims.",
   },
 };
+
+export function getBoardComparison(exam: ExamId | null) {
+  const board = exam === 'class11' || exam === 'class12' ? 'class12' : 'class10';
+  const stats = EXAM_STATS[board];
+  return {
+    board,
+    stats,
+    subsetPercent: board === 'class10' ? 2.2 : stats.highlightedDotsOutOf100,
+  };
+}

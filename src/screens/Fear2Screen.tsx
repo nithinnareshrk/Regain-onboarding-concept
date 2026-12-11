@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { DistractionIcon } from '../components/DistractionIcon';
+import { OpenStudyBook } from '../components/OpenStudyBook';
 import { StoryContinue } from '../components/StoryContinue';
 import { useRegaDock } from '../context/RegaDockContext';
 import { DISTRACTION_OPTIONS, formatPeakPhrase, type DistractionId, type PeakId } from '../types/onboarding';
@@ -53,6 +54,7 @@ export function Fear2Screen({ distractions, peak, onSafeChange, onNext }: Fear2S
         </div>
 
         <div className="fear2-float-stage" role="group" aria-label="Distractions">
+          <OpenStudyBook />
           <AnimatePresence initial={false} onExitComplete={() => {
             if (allCleared) setExitsComplete(true);
           }}>
@@ -63,21 +65,44 @@ export function Fear2Screen({ distractions, peak, onSafeChange, onNext }: Fear2S
                 <motion.div
                   key={id}
                   className="fear2-chip-slot"
-                  data-alternate-drift={index % 2 === 1}
+                  data-book-slot={index + 1}
                   style={{ gridArea: `slot${index + 1}` }}
-                  exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.82, y: reducedMotion ? 0 : -10, pointerEvents: 'none' }}
-                  transition={{ duration: reducedMotion ? 0 : 0.32, ease: 'easeOut' }}
+                  exit="cleared"
+                  variants={{ cleared: { pointerEvents: 'none' } }}
                 >
                   <button
                     type="button"
                     className="fear2-float-chip"
                     onClick={() => setDismissedIds((prev) => prev.includes(id) ? prev : [...prev, id])}
                   >
-                    <span className="fear2-chip-face">
+                    <motion.span
+                      className="fear2-chip-face"
+                      variants={{
+                        cleared: {
+                          opacity: 0,
+                          scale: reducedMotion ? 1 : 0.85,
+                          filter: reducedMotion ? 'none' : 'blur(6px)',
+                          transition: { duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] },
+                        },
+                      }}
+                    >
                       <DistractionIcon id={id} size={15} />
                       <span>{label}</span>
-                    </span>
+                    </motion.span>
                   </button>
+                  {!reducedMotion && (
+                    <motion.span
+                      className="book-clear-ripple"
+                      aria-hidden="true"
+                      variants={{
+                        cleared: {
+                          opacity: [0, 0.65, 0],
+                          scale: [0.82, 1.14],
+                          transition: { duration: 0.22, ease: 'easeOut' },
+                        },
+                      }}
+                    />
+                  )}
                 </motion.div>
               );
             })}
