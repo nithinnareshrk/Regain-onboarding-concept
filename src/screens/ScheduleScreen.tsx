@@ -137,9 +137,8 @@ export function ScheduleScreen({
       slotToCommit ?? draftSecondSlotId ?? secondSuggestion.suggestedOption.id;
     onSelectSecondSchedule(chosen);
     triggerReaction({
-      expression: 'smile',
+      initialExpression: 'smile',
       text: 'Two focused blocks locked in—spaced so you stay fresh.',
-      gestureMode: 'nod',
     });
   };
 
