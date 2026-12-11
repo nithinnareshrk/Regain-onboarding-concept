@@ -18,8 +18,34 @@ interface ExamStatsScreenProps {
 const CLOSING_REVEAL_DELAY_MS = 1600;
 
 export function ExamStatsScreen({ exam, onNext }: ExamStatsScreenProps) {
-  if (!exam || exam === 'other') return null;
+  if (!exam) return null;
+  if (exam === 'other') return <GeneralExamPrep onNext={onNext} />;
   return <ExamCompetition key={exam} stats={EXAM_STATS[exam]} onNext={onNext} />;
+}
+
+function GeneralExamPrep({ onNext }: { onNext: () => void }) {
+  useRegaDock({ visible: true, expression: 'smile' });
+
+  return (
+    <div className="screen-container">
+      <div className="story-screen-body exam-stats-body">
+        <div className="story-header-center">
+          <h1 className="headline-lg">Students across India prepare for competitive exams.</h1>
+        </div>
+        <div className="exam-cohort-map">
+          <IndiaDotMap mode="cohort" subsetPercent={0} />
+        </div>
+        <div className="exam-closing-slot">
+          <div className="exam-closing-card">
+            <p className="exam-closing-text">{EXAM_STATS_CLOSING_LINE}</p>
+          </div>
+        </div>
+      </div>
+      <div className="screen-footer">
+        <button type="button" className="btn-primary" onClick={onNext}>Continue</button>
+      </div>
+    </div>
+  );
 }
 
 function ExamCompetition({ stats, onNext }: { stats: ExamStatEntry; onNext: () => void }) {

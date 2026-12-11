@@ -123,16 +123,23 @@ export function getRegaViewportTier(visibleHeight: number): RegaViewportTier {
   return 'full';
 }
 
+function getScreenRegaTier(screen: ScreenId, height: number): RegaViewportTier {
+  const tier = getRegaViewportTier(height);
+  return screen === 'distractions' && tier === 'caption' ? 'compact' : tier;
+}
+
 export function computeRegaReservedSpacePx(
   config: RegaDockConfig,
   currentScreenId: ScreenId,
   visibleHeight: number
 ): number {
+  const tier = getScreenRegaTier(currentScreenId, visibleHeight);
+  // Keep enough room for the longest distraction reaction even with no selection.
+  if (currentScreenId === 'distractions') return tier === 'full' ? 160 : 138;
   if (!config.visible) return 0;
   // On Relief when visible height < 740px, Rega & bubble are hidden completely
   if (currentScreenId === 'relief' && visibleHeight < 740) return 0;
 
-  const tier = getRegaViewportTier(visibleHeight);
   const hasBubble = Boolean(config.bubbleText);
 
   if (tier === 'caption') {
@@ -165,7 +172,7 @@ export function AnchoredRegaDock({
     return null;
   }
 
-  const tier = getRegaViewportTier(visibleHeight);
+  const tier = getScreenRegaTier(currentScreenId, visibleHeight);
 
   const {
     expression,

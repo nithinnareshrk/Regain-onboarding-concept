@@ -255,16 +255,6 @@ function OnboardingFrameShell() {
     }));
   }, []);
 
-  const handleMarkDistractionsProShown = useCallback(() => {
-    setAnswers((prev) => ({
-      ...prev,
-      proLinesShown: {
-        ...prev.proLinesShown,
-        distractionsYouTube: true,
-      },
-    }));
-  }, []);
-
   const handleSelectScreenTime = useCallback((screenTime: ScreenTimeId) => {
     setAnswers((prev) => ({ ...prev, screenTime }));
   }, []);
@@ -460,11 +450,7 @@ function OnboardingFrameShell() {
         return (
           <DistractionsScreen
             selectedDistractions={answers.distractions}
-            studyApps={answers.studyApps}
-            isSchool={isSchool}
-            proLineAlreadyShown={answers.proLinesShown.distractionsYouTube}
             onToggleDistraction={handleToggleDistraction}
-            onMarkProLineShown={handleMarkDistractionsProShown}
             noneSelected={answers.noDistractions}
             onNext={goNext}
           />
