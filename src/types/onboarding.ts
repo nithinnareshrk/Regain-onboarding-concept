@@ -91,7 +91,6 @@ export interface OnboardingState {
   exam: ExamId | null;
   customExamLabel: string | null;
   distractions: DistractionId[];
-  noDistractions: boolean;
   studyApps: StudyAppId[];
   proLinesShown: ProLinesShownState;
   screenTime: ScreenTimeId | null;
@@ -112,7 +111,6 @@ export const INITIAL_ONBOARDING_STATE: OnboardingState = {
   exam: null,
   customExamLabel: null,
   distractions: [],
-  noDistractions: false,
   studyApps: [],
   proLinesShown: {
     studyAppsYouTube: false,

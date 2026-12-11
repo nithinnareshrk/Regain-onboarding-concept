@@ -215,16 +215,13 @@ function OnboardingFrameShell() {
     []
   );
 
-  const handleToggleDistraction = useCallback((item: DistractionId | 'none') => {
+  const handleToggleDistraction = useCallback((item: DistractionId) => {
     setAnswers((prev) => {
-      if (item === 'none') {
-        return { ...prev, distractions: [], noDistractions: !prev.noDistractions };
-      }
       const exists = prev.distractions.includes(item);
       const distractions = exists
         ? prev.distractions.filter((d) => d !== item)
         : [...prev.distractions, item];
-      return { ...prev, distractions, noDistractions: false };
+      return { ...prev, distractions };
     });
   }, []);
 
@@ -451,7 +448,6 @@ function OnboardingFrameShell() {
           <DistractionsScreen
             selectedDistractions={answers.distractions}
             onToggleDistraction={handleToggleDistraction}
-            noneSelected={answers.noDistractions}
             onNext={goNext}
           />
         );

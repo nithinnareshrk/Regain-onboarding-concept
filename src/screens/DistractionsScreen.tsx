@@ -9,8 +9,7 @@ import { audioManager } from '../utils/audioManager';
 
 interface DistractionsScreenProps {
   selectedDistractions: DistractionId[];
-  onToggleDistraction: (item: DistractionId | 'none') => void;
-  noneSelected: boolean;
+  onToggleDistraction: (item: DistractionId) => void;
   onNext: () => void;
 }
 
@@ -28,18 +27,15 @@ function getProLine(distractions: DistractionId[]): string | null {
 export function DistractionsScreen({
   selectedDistractions,
   onToggleDistraction,
-  noneSelected,
   onNext,
 }: DistractionsScreenProps) {
   const [gestureSeq, setGestureSeq] = useState(0);
   const bubbleText = getProLine(selectedDistractions);
 
-  const handleToggle = (id: DistractionId | 'none') => {
-    const next = id === 'none'
-      ? []
-      : selectedDistractions.includes(id)
-        ? selectedDistractions.filter((item) => item !== id)
-        : [...selectedDistractions, id];
+  const handleToggle = (id: DistractionId) => {
+    const next = selectedDistractions.includes(id)
+      ? selectedDistractions.filter((item) => item !== id)
+      : [...selectedDistractions, id];
 
     onToggleDistraction(id);
     setGestureSeq((previous) => previous + 1);
@@ -58,7 +54,7 @@ export function DistractionsScreen({
       regaBubbleText={bubbleText}
       regaGestureSeq={gestureSeq}
       regaGestureMode={gestureSeq % 2 ? 'nod' : 'tilt'}
-      continueDisabled={selectedDistractions.length === 0 && !noneSelected}
+      continueDisabled={selectedDistractions.length === 0}
       onContinue={onNext}
     >
       <div className="options-list" role="group" aria-label={QUESTION}>
@@ -75,12 +71,6 @@ export function DistractionsScreen({
             />
           );
         })}
-        <OptionCard
-          label="None"
-          variant="multi"
-          selected={noneSelected}
-          onSelect={() => handleToggle('none')}
-        />
       </div>
     </QuestionStageLayout>
   );
