@@ -13,6 +13,7 @@ interface LockAppsScreenProps {
   distractions: DistractionId[];
   studyApps: StudyAppId[];
   isNonSchool: boolean;
+  isSchool: boolean;
   onNext: () => void;
 }
 
@@ -20,6 +21,7 @@ export function LockAppsScreen({
   distractions,
   studyApps,
   isNonSchool,
+  isSchool,
   onNext,
 }: LockAppsScreenProps) {
   const prefersReduced = useReducedMotion();
@@ -82,7 +84,8 @@ export function LockAppsScreen({
           {items.map((id) => {
             const label = DISTRACTION_OPTIONS.find((d) => d.id === id)?.label ?? id;
             const locked = lockedIds.includes(id);
-            const showYouTubeProTag = isNonSchool && id === 'youtube';
+            const showYouTubeProTag =
+              (isNonSchool || isSchool) && id === 'youtube';
             const isAllowedState =
               id === 'youtube' && youtubeIsStudyApp && !locked;
 

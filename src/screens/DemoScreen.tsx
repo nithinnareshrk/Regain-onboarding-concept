@@ -5,6 +5,7 @@ import { useRegaDock } from '../context/RegaDockContext';
 import { audioManager } from '../utils/audioManager';
 
 interface DemoScreenProps {
+  scheduleLabel: string;
   onNext: () => void;
 }
 
@@ -35,7 +36,7 @@ function GenericReelsIcon({ size = 26 }: { size?: number }) {
   );
 }
 
-export function DemoScreen({ onNext }: DemoScreenProps) {
+export function DemoScreen({ scheduleLabel, onNext }: DemoScreenProps) {
   const prefersReduced = useReducedMotion();
   const [blockedOpen, setBlockedOpen] = useState(false);
 
@@ -73,7 +74,7 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
             <span>9:28</span>
             <span className="mock-status-pill">
               <span className="mock-status-dot" />
-              Focus shield active
+              Focus slot • {scheduleLabel}
             </span>
           </div>
 
@@ -200,6 +201,9 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
               <h1 className="headline-lg" style={{ maxWidth: '88%' }}>
                 Reels app is blocked during focus
               </h1>
+              <p className="subline" style={{ marginTop: 8 }}>
+                Active during your {scheduleLabel} study slot.
+              </p>
             </div>
 
             <div className="screen-footer" style={{ paddingBottom: 0 }}>

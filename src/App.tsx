@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { MuteToggle } from './components/MuteToggle';
 import { ProgressBar } from './components/ProgressBar';
-import { AnchoredRegaDock, RegaDockProvider } from './context/RegaDockContext';
+import {
+  AnchoredRegaDock,
+  RegaDockProvider,
+  computeRegaReservedSpacePx,
+  useRegaDockState,
+} from './context/RegaDockContext';
+import { useVisibleViewportHeight } from './hooks/useVisibleViewportHeight';
 import { ComfortScreen } from './screens/ComfortScreen';
 import { DemoScreen } from './screens/DemoScreen';
 import { DistractionsScreen } from './screens/DistractionsScreen';
@@ -32,10 +38,15 @@ import { StudyAppsScreen } from './screens/StudyAppsScreen';
 import { YourMonthScreen } from './screens/YourMonthScreen';
 import {
   INITIAL_ONBOARDING_STATE,
+  doScheduleSlotsOverlap,
   getActiveScreens,
+  getPlannedDailyHours,
+  getPlannedMonthlyHours,
+  getScheduleDisplayLabel,
   getStudyPhrase,
   getSuggestedSchedule,
   isNonSchoolExam,
+  isSchoolExam,
   type DistractionId,
   type ExamId,
   type ExamPreparingChoice,
@@ -55,23 +66,50 @@ import { resetReactionHistory } from './utils/reactions';
 
 type BackdropVariant = 'default' | 'splash' | 'concern' | 'relief' | 'demo' | 'aurora';
 
-export function App() {
+const BANNER_SESSION_KEY = 'regain_proto_banner_dismissed';
+
+function readInitialBannerDismissed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(BANNER_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function OnboardingFrameShell() {
   const prefersReduced = useReducedMotion();
+  const visibleHeight = useVisibleViewportHeight();
+  const regaDockConfig = useRegaDockState();
+
   const [answers, setAnswers] = useState<OnboardingState>(INITIAL_ONBOARDING_STATE);
   const [currentScreenId, setCurrentScreenId] = useState<ScreenId>('splash');
   const [direction, setDirection] = useState<1 | -1>(1);
   const [reliefShieldActivated, setReliefShieldActivated] = useState(false);
+  const [fear2Safe, setFear2Safe] = useState(false);
+  const [fear3Safe, setFear3Safe] = useState(false);
   const [muted, setMuted] = useState<boolean>(() => audioManager.isMuted());
-  const [noteDismissed, setNoteDismissed] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState<boolean>(() =>
+    readInitialBannerDismissed()
+  );
 
   useEffect(() => {
     return audioManager.subscribe(setMuted);
   }, []);
 
+  const dismissBannerForSession = useCallback(() => {
+    setBannerDismissed(true);
+    try {
+      window.sessionStorage.setItem(BANNER_SESSION_KEY, '1');
+    } catch {
+      // ignore storage restrictions
+    }
+  }, []);
+
   const activeScreens = useMemo(() => getActiveScreens(answers), [answers]);
   const isNonSchool = isNonSchoolExam(answers.examPreparing, answers.exam);
+  const isSchool = isSchoolExam(answers.examPreparing, answers.exam);
 
-  // Ensure currentScreenId is always valid even if a branch toggles
   const currentIndex = useMemo(() => {
     const idx = activeScreens.indexOf(currentScreenId);
     return idx >= 0 ? idx : 0;
@@ -86,29 +124,49 @@ export function App() {
     const nextIdx = Math.min(activeScreens.length - 1, currentIndex + 1);
     const targetId = activeScreens[nextIdx];
     if (!targetId || targetId === currentScreenId) return;
-    if (targetId === 'relief') {
-      setReliefShieldActivated(false);
+    if (!bannerDismissed) {
+      dismissBannerForSession();
     }
+    if (targetId === 'relief') setReliefShieldActivated(false);
+    if (targetId === 'fear-2') setFear2Safe(false);
+    if (targetId === 'fear-3') setFear3Safe(false);
     setDirection(1);
     setCurrentScreenId(targetId);
-  }, [activeScreens, currentIndex, currentScreenId]);
+  }, [
+    activeScreens,
+    bannerDismissed,
+    currentIndex,
+    currentScreenId,
+    dismissBannerForSession,
+  ]);
 
   const goBack = useCallback(() => {
     const prevIdx = Math.max(0, currentIndex - 1);
     const targetId = activeScreens[prevIdx];
     if (!targetId || targetId === currentScreenId) return;
-    if (targetId === 'relief') {
-      setReliefShieldActivated(false);
+    if (!bannerDismissed) {
+      dismissBannerForSession();
     }
+    if (targetId === 'relief') setReliefShieldActivated(false);
+    if (targetId === 'fear-2') setFear2Safe(false);
+    if (targetId === 'fear-3') setFear3Safe(false);
     setDirection(-1);
     setCurrentScreenId(targetId);
-  }, [activeScreens, currentIndex, currentScreenId]);
+  }, [
+    activeScreens,
+    bannerDismissed,
+    currentIndex,
+    currentScreenId,
+    dismissBannerForSession,
+  ]);
 
   const handleRestart = useCallback(() => {
     audioManager.stopVoice();
     resetReactionHistory();
     setAnswers(INITIAL_ONBOARDING_STATE);
     setReliefShieldActivated(false);
+    setFear2Safe(false);
+    setFear3Safe(false);
     setDirection(-1);
     setCurrentScreenId('splash');
   }, []);
@@ -131,6 +189,10 @@ export function App() {
         studyApps: choice === 'no' ? [] : prev.studyApps,
         homeBy: nextHomeBy,
         schedule: nextSchedule,
+        secondSchedule:
+          choice === 'no' && prev.homeBy === 'I study at home'
+            ? null
+            : prev.secondSchedule,
       };
     });
   }, []);
@@ -148,6 +210,7 @@ export function App() {
           studyApps: nextIsNonSchool ? prev.studyApps : [],
           homeBy: resetStudyAtHome ? null : prev.homeBy,
           schedule: resetStudyAtHome ? null : prev.schedule,
+          secondSchedule: resetStudyAtHome ? null : prev.secondSchedule,
         };
       });
     },
@@ -222,14 +285,41 @@ export function App() {
   }, []);
 
   const handleSelectGoal = useCallback((goal: GoalHours) => {
-    setAnswers((prev) => ({ ...prev, goal }));
+    setAnswers((prev) => ({
+      ...prev,
+      goal,
+      // Re-open the optional second slot card if user picks 4+ hrs
+      secondScheduleDismissed: goal >= 4 ? false : prev.secondScheduleDismissed,
+    }));
   }, []);
 
   const handleSelectSchedule = useCallback((schedule: ScheduleId) => {
+    setAnswers((prev) => {
+      const clearSecond =
+        prev.secondSchedule !== null &&
+        doScheduleSlotsOverlap(schedule, prev.secondSchedule);
+      return {
+        ...prev,
+        schedule,
+        scheduleTouched: true,
+        secondSchedule: clearSecond ? null : prev.secondSchedule,
+      };
+    });
+  }, []);
+
+  const handleSelectSecondSchedule = useCallback((secondSchedule: ScheduleId | null) => {
     setAnswers((prev) => ({
       ...prev,
-      schedule,
-      scheduleTouched: true,
+      secondSchedule,
+      secondScheduleDismissed: false,
+    }));
+  }, []);
+
+  const handleSkipSecondSchedule = useCallback(() => {
+    setAnswers((prev) => ({
+      ...prev,
+      secondSchedule: null,
+      secondScheduleDismissed: true,
     }));
   }, []);
 
@@ -241,6 +331,8 @@ export function App() {
           homeBy: null,
           schedule: prev.schedule === 'morning' ? 'morning' : null,
           scheduleTouched: prev.schedule === 'morning',
+          secondSchedule: null,
+          secondScheduleDismissed: false,
         };
       }
       const nextSuggested = getSuggestedSchedule(prev.peak, homeBy);
@@ -249,6 +341,8 @@ export function App() {
         homeBy,
         schedule: nextSuggested,
         scheduleTouched: false,
+        secondSchedule: null,
+        secondScheduleDismissed: false,
       };
     });
   }, []);
@@ -270,13 +364,19 @@ export function App() {
     }));
   }, []);
 
+  const isConvertibleFearScreen =
+    currentScreenId === 'fear-2' || currentScreenId === 'fear-3';
+  const isFearScreenSafe =
+    (currentScreenId === 'fear-2' && fear2Safe) ||
+    (currentScreenId === 'fear-3' && fear3Safe);
+
   const backdropVariant: BackdropVariant = (() => {
     if (currentScreenId === 'splash') return 'splash';
+    if (currentScreenId === 'fear-2') return fear2Safe ? 'relief' : 'concern';
+    if (currentScreenId === 'fear-3') return fear3Safe ? 'relief' : 'concern';
     if (
       currentScreenId === 'exam-stats' ||
-      (currentScreenId === 'fear-1' && answers.screenTime !== 'under3') ||
-      currentScreenId === 'fear-2' ||
-      currentScreenId === 'fear-3'
+      (currentScreenId === 'fear-1' && answers.screenTime !== 'under3')
     ) {
       return 'concern';
     }
@@ -292,7 +392,25 @@ export function App() {
     return 'default';
   })();
 
+  const reservedRegaPx = computeRegaReservedSpacePx(
+    regaDockConfig,
+    currentScreenId,
+    visibleHeight
+  );
+
   const studyPhrase = getStudyPhrase(answers, 'studies');
+  const plannedDailyHours = getPlannedDailyHours(
+    answers.schedule,
+    answers.secondSchedule
+  );
+  const plannedMonthlyHours = getPlannedMonthlyHours(
+    answers.schedule,
+    answers.secondSchedule
+  );
+  const primarySlotLabel = getScheduleDisplayLabel(answers.schedule, answers.homeBy);
+  const secondSlotLabel = answers.secondSchedule
+    ? getScheduleDisplayLabel(answers.secondSchedule, answers.homeBy)
+    : null;
   const slideOffset = prefersReduced ? 0 : direction * 12;
 
   const renderScreen = () => {
@@ -342,6 +460,7 @@ export function App() {
           <DistractionsScreen
             selectedDistractions={answers.distractions}
             studyApps={answers.studyApps}
+            isSchool={isSchool}
             proLineAlreadyShown={answers.proLinesShown.distractionsYouTube}
             onToggleDistraction={handleToggleDistraction}
             onMarkProLineShown={handleMarkDistractionsProShown}
@@ -371,6 +490,7 @@ export function App() {
           <Fear2Screen
             distractions={answers.distractions}
             peak={answers.peak}
+            onSafeChange={setFear2Safe}
             onNext={goNext}
           />
         );
@@ -380,6 +500,7 @@ export function App() {
             examPreparing={answers.examPreparing}
             exam={answers.exam}
             customExamLabel={answers.customExamLabel}
+            onSafeChange={setFear3Safe}
             onNext={goNext}
           />
         );
@@ -395,6 +516,7 @@ export function App() {
             distractions={answers.distractions}
             studyApps={answers.studyApps}
             isNonSchool={isNonSchool}
+            isSchool={isSchool}
             onNext={goNext}
           />
         );
@@ -402,6 +524,8 @@ export function App() {
         return (
           <ReliefScreen
             screenTime={answers.screenTime}
+            plannedMonthlyHours={plannedMonthlyHours}
+            slotCount={answers.secondSchedule ? 2 : 1}
             onShieldActivated={() => setReliefShieldActivated(true)}
             onNext={goNext}
           />
@@ -420,9 +544,15 @@ export function App() {
           <ScheduleScreen
             selectedSchedule={answers.schedule}
             suggestedSchedule={suggestedSchedule}
+            secondSchedule={answers.secondSchedule}
+            secondScheduleDismissed={answers.secondScheduleDismissed}
+            goal={answers.goal}
             homeBy={answers.homeBy}
+            peak={answers.peak}
             isNonSchool={isNonSchool}
             onSelectSchedule={handleSelectSchedule}
+            onSelectSecondSchedule={handleSelectSecondSchedule}
+            onSkipSecondSchedule={handleSkipSecondSchedule}
             onSelectHomeBy={handleSelectHomeBy}
             onNext={goNext}
           />
@@ -430,13 +560,16 @@ export function App() {
       case 'your-month':
         return (
           <YourMonthScreen
-            goal={answers.goal}
+            dailyHours={plannedDailyHours}
+            monthlyHours={plannedMonthlyHours}
+            primarySlotLabel={primarySlotLabel}
+            secondSlotLabel={secondSlotLabel}
             studyPhrase={studyPhrase}
             onNext={goNext}
           />
         );
       case 'gift':
-        return <GiftScreen studyPhrase={studyPhrase} onNext={goNext} />;
+        return <GiftScreen onNext={goNext} />;
       case 'permissions':
         return (
           <PermissionsScreen
@@ -448,127 +581,182 @@ export function App() {
           />
         );
       case 'demo':
-        return <DemoScreen onNext={goNext} />;
+        return <DemoScreen scheduleLabel={primarySlotLabel} onNext={goNext} />;
       case 'focus-timer':
-        return <FocusTimerScreen selectedGoal={answers.goal} onNext={goNext} />;
+        return (
+          <FocusTimerScreen
+            plannedDailyHours={plannedDailyHours}
+            onNext={goNext}
+          />
+        );
       case 'first-win':
-        return <FirstWinScreen studyPhrase={studyPhrase} onNext={goNext} />;
+        return (
+          <FirstWinScreen
+            studyPhrase={studyPhrase}
+            primarySlotLabel={primarySlotLabel}
+            secondSlotLabel={secondSlotLabel}
+            monthlyHours={plannedMonthlyHours}
+            onNext={goNext}
+          />
+        );
       case 'pro-offer':
         return <PaywallScreen answers={answers} onRestart={handleRestart} />;
     }
   };
 
   return (
-    <MotionConfig reducedMotion="user">
-      <RegaDockProvider>
-        <div className="app-stage">
-          <main className="phone-frame" aria-label="Regain onboarding prototype">
-            <AnimatePresence initial={false}>
-              <motion.div
-                key={backdropVariant}
-                className={`screen-backdrop screen-backdrop--${backdropVariant}`}
-                aria-hidden="true"
-                initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: prefersReduced ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </AnimatePresence>
+    <div className="app-stage">
+      <main
+        className={`phone-frame ${
+          visibleHeight < 740 ? 'phone-frame--compact-h' : ''
+        }`}
+        data-screen={currentScreenId}
+        data-state={
+          isConvertibleFearScreen
+            ? isFearScreenSafe
+              ? 'safe'
+              : 'concern'
+            : undefined
+        }
+        style={
+          {
+            '--rega-reserved-space': `${reservedRegaPx}px`,
+          } as CSSProperties
+        }
+        aria-label="Regain onboarding prototype"
+      >
+        {/* Two-layer opacity crossfade on Fear 2 & Fear 3; standard backdrop elsewhere */}
+        {isConvertibleFearScreen ? (
+          <>
+            <div
+              className="screen-backdrop screen-backdrop--concern fear-backdrop-layer fear-backdrop-layer--concern"
+              aria-hidden="true"
+            />
+            <div
+              className="screen-backdrop screen-backdrop--relief fear-backdrop-layer fear-backdrop-layer--safe"
+              aria-hidden="true"
+            />
+          </>
+        ) : (
+          <AnimatePresence initial={false}>
+            <motion.div
+              key={backdropVariant}
+              className={`screen-backdrop screen-backdrop--${backdropVariant}`}
+              aria-hidden="true"
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{
+                duration: prefersReduced ? 0 : 0.6,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+            />
+          </AnimatePresence>
+        )}
 
-            <header className="top-chrome">
-              <ProgressBar
-                currentStep={currentIndex + 1}
-                totalSteps={activeScreens.length}
-              />
-              <div className="top-nav-row">
-                {currentIndex > 0 ? (
-                  <button
-                    type="button"
-                    className="icon-btn-hit"
-                    onClick={goBack}
-                    aria-label="Go back"
-                  >
-                    <span className="icon-btn-circle">
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <polyline points="15 18 9 12 15 6" />
-                      </svg>
-                    </span>
-                  </button>
-                ) : (
-                  <div style={{ width: 48, height: 48 }} aria-hidden="true" />
-                )}
-
-                <span className="step-indicator-pill" aria-hidden="true">
-                  {currentIndex + 1} / {activeScreens.length}
-                </span>
-
-                <MuteToggle muted={muted} onToggle={() => audioManager.toggleMute()} />
-              </div>
-            </header>
-
-            <div className="screen-viewport">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={currentScreenId}
-                  style={{
-                    flex: 1,
-                    minHeight: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}
-                  initial={
-                    prefersReduced
-                      ? { opacity: 1 }
-                      : { opacity: 0, x: slideOffset }
-                  }
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={
-                    prefersReduced
-                      ? { opacity: 0 }
-                      : { opacity: 0, x: -slideOffset }
-                  }
-                  transition={{
-                    duration: prefersReduced ? 0 : 0.24,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                >
-                  {renderScreen()}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
-            {/* Single persistent Rega circle locked right above the Continue button */}
-            <AnchoredRegaDock />
-          </main>
-
-          {!noteDismissed ? (
-            <aside
-              className="prototype-floating-note"
+        <header className="top-chrome">
+          {!bannerDismissed ? (
+            <div
+              className="prototype-top-strip"
+              role="note"
               aria-label="Prototype audio and haptics notice"
             >
-              <span className="prototype-floating-note-dot" aria-hidden="true" />
-              <span>Voice and vibration are not added in this prototype.</span>
+              <span className="prototype-top-strip-text">
+                Voice and vibration are not added in this prototype.
+              </span>
               <button
                 type="button"
-                className="prototype-floating-note-close"
-                onClick={() => setNoteDismissed(true)}
+                className="prototype-top-strip-close"
+                onClick={dismissBannerForSession}
                 aria-label="Dismiss note"
               >
                 ×
               </button>
-            </aside>
+            </div>
           ) : null}
+
+          <ProgressBar
+            currentStep={currentIndex + 1}
+            totalSteps={activeScreens.length}
+          />
+          <div className="top-nav-row">
+            {currentIndex > 0 ? (
+              <button
+                type="button"
+                className="icon-btn-hit"
+                onClick={goBack}
+                aria-label="Go back"
+              >
+                <span className="icon-btn-circle">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="15 18 9 12 15 6" />
+                  </svg>
+                </span>
+              </button>
+            ) : (
+              <div style={{ width: 48, height: 48 }} aria-hidden="true" />
+            )}
+
+            <span className="step-indicator-pill" aria-hidden="true">
+              {currentIndex + 1} / {activeScreens.length}
+            </span>
+
+            <MuteToggle muted={muted} onToggle={() => audioManager.toggleMute()} />
+          </div>
+        </header>
+
+        <div className="screen-viewport">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentScreenId}
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+              initial={
+                prefersReduced ? { opacity: 1 } : { opacity: 0, x: slideOffset }
+              }
+              animate={{ opacity: 1, x: 0 }}
+              exit={
+                prefersReduced ? { opacity: 0 } : { opacity: 0, x: -slideOffset }
+              }
+              transition={{
+                duration: prefersReduced ? 0 : 0.24,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+            >
+              {renderScreen()}
+            </motion.div>
+          </AnimatePresence>
         </div>
+
+        {/* Single persistent Rega circle / compact 56px / 1-line caption above Continue */}
+        <AnchoredRegaDock
+          currentScreenId={currentScreenId}
+          visibleHeight={visibleHeight}
+        />
+      </main>
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <RegaDockProvider>
+        <OnboardingFrameShell />
       </RegaDockProvider>
     </MotionConfig>
   );

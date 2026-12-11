@@ -33,7 +33,7 @@ export function OptionCard({
       disabled={disabled}
       className={`option-card ${selected ? 'option-card--selected' : ''} ${
         blurred ? 'option-card--blurred' : ''
-      }`}
+      } ${badgeText ? 'option-card--has-badge' : ''}`}
       onClick={() => {
         if (!disabled) onSelect();
       }}
@@ -43,7 +43,6 @@ export function OptionCard({
           <span className="option-card-label">{label}</span>
           {pillTag ? <span className="option-card-pro-pill">{pillTag}</span> : null}
         </span>
-        {badgeText ? <span className="option-card-badge">{badgeText}</span> : null}
       </span>
 
       {isRadio ? (
@@ -94,6 +93,9 @@ export function OptionCard({
           ) : null}
         </span>
       )}
+
+      {/* Badge spans the full card width on its own row so long suggestion copy stays on one line */}
+      {badgeText ? <span className="option-card-badge">{badgeText}</span> : null}
     </button>
   );
 }

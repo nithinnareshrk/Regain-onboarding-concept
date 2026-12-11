@@ -2,36 +2,50 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { DottedCalendar } from '../components/DottedCalendar';
 import { useRegaDock } from '../context/RegaDockContext';
+import { useVisibleViewportHeight } from '../hooks/useVisibleViewportHeight';
 import { SCREEN_TIME_INSIGHT_MAP, type ScreenTimeId } from '../types/onboarding';
 import { audioManager } from '../utils/audioManager';
 import { triggerReliefPulse } from '../utils/haptics';
 
 interface ReliefScreenProps {
   screenTime: ScreenTimeId | null;
+  plannedMonthlyHours: number;
+  slotCount: 1 | 2;
   onShieldActivated: () => void;
   onNext: () => void;
 }
 
 const HOLD_DURATION_MS = 1000;
 const DRAIN_DURATION_MS = 200;
-const BUTTON_SIZE = 96;
-const RING_RADIUS = 42;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function ReliefScreen({
   screenTime,
+  plannedMonthlyHours,
+  slotCount,
   onShieldActivated,
   onNext,
 }: ReliefScreenProps) {
   const prefersReduced = useReducedMotion();
+  const visibleHeight = useVisibleViewportHeight();
+  const isCompactHeight = visibleHeight < 740;
   const estimate = SCREEN_TIME_INSIGHT_MAP[screenTime ?? '3to6'];
+
+  // Scale shield & hold control cleanly on compact mobile heights so the 2-line monthly protection copy fits with zero scroll
+  const shieldDims =
+    visibleHeight <= 645
+      ? { width: 170, height: 179, btnSize: 78, ringRadius: 34, coreSize: 52 }
+      : visibleHeight < 740
+      ? { width: 196, height: 207, btnSize: 84, ringRadius: 37, coreSize: 56 }
+      : { width: 232, height: 244, btnSize: 92, ringRadius: 40, coreSize: 62 };
+
+  const ringCircumference = 2 * Math.PI * shieldDims.ringRadius;
 
   const [holdProgress, setHoldProgress] = useState(0);
   const [activated, setActivated] = useState(false);
   const [waveStartTime, setWaveStartTime] = useState<number | null>(null);
 
   useRegaDock({
-    visible: true,
+    visible: !isCompactHeight,
     expression: activated ? 'smile' : 'listening',
     gestureSeq: activated ? 1 : 0,
     gestureMode: 'bounce',
@@ -46,18 +60,18 @@ export function ReliefScreen({
   useEffect(() => {
     audioManager.playVoice(
       '15-relief',
-      'Protect your year. Press and hold the shield.'
+      `Lock in protection for your ${plannedMonthlyHours} monthly focus hours.`
     );
     return () => {
       audioManager.stopVoice();
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, []);
+  }, [plannedMonthlyHours]);
 
   const syncRingStroke = (p: number) => {
     const circle = ringCircleRef.current;
     if (circle) {
-      const offset = RING_CIRCUMFERENCE * (1 - Math.max(0, Math.min(1, p)));
+      const offset = ringCircumference * (1 - Math.max(0, Math.min(1, p)));
       circle.style.strokeDashoffset = `${offset}`;
     }
   };
@@ -70,7 +84,6 @@ export function ReliefScreen({
     setActivated(true);
     setWaveStartTime(performance.now());
     onShieldActivated();
-    audioManager.speakTTS('Your year, protected.');
 
     if (!pulseFiredRef.current) {
       pulseFiredRef.current = true;
@@ -149,9 +162,16 @@ export function ReliefScreen({
     rafRef.current = requestAnimationFrame(tickDrain);
   };
 
+  const center = shieldDims.btnSize / 2;
+  const slotsNoun = slotCount === 2 ? 'study slots' : 'study slots';
+
   return (
     <div className="screen-container">
-      <div className="story-screen-body relief-screen-body">
+      <div
+        className={`story-screen-body relief-screen-body ${
+          isCompactHeight ? 'relief-screen-body--compact' : ''
+        }`}
+      >
         <div className="story-header-center">
           <AnimatePresence mode="wait" initial={false}>
             {activated ? (
@@ -167,9 +187,16 @@ export function ReliefScreen({
                 }
               >
                 <h1 className="headline-lg">
-                  Your year, <span className="accent-green">protected.</span>
+                  Your{' '}
+                  <span className="accent-green">
+                    {plannedMonthlyHours} monthly focus hours,
+                  </span>{' '}
+                  protected.
                 </h1>
-                <p className="subline">Regain blocks the apps pulling you away.</p>
+                <p className="subline">
+                  Rega will automatically block your selected apps during your{' '}
+                  {slotsNoun}.
+                </p>
               </motion.div>
             ) : (
               <motion.div
@@ -180,9 +207,15 @@ export function ReliefScreen({
                 transition={{ duration: prefersReduced ? 0 : 0.16 }}
               >
                 <h1 className="headline-lg">
-                  Protect <span className="accent-green">your year.</span>
+                  Lock in protection for your{' '}
+                  <span className="accent-green">
+                    {plannedMonthlyHours} monthly focus hours.
+                  </span>
                 </h1>
-                <p className="subline">Regain blocks the apps pulling you away.</p>
+                <p className="subline">
+                  Rega will automatically block your selected apps during your{' '}
+                  {slotsNoun}.
+                </p>
               </motion.div>
             )}
           </AnimatePresence>
@@ -203,8 +236,8 @@ export function ReliefScreen({
             holdProgress={holdProgress}
             waveStartTime={waveStartTime}
             instantActivation={Boolean(prefersReduced)}
-            width={252}
-            height={265}
+            width={shieldDims.width}
+            height={shieldDims.height}
           />
         </motion.div>
 
@@ -219,7 +252,7 @@ export function ReliefScreen({
               className={`shield-hold-btn-120 ${
                 activated ? 'shield-hold-btn-120--active' : ''
               }`}
-              style={{ width: BUTTON_SIZE, height: BUTTON_SIZE }}
+              style={{ width: shieldDims.btnSize, height: shieldDims.btnSize }}
               onPointerDown={startHold}
               onPointerUp={endHold}
               onPointerLeave={endHold}
@@ -245,41 +278,41 @@ export function ReliefScreen({
             >
               <svg
                 className="shield-ring-120-svg"
-                viewBox="0 0 96 96"
+                viewBox={`0 0 ${shieldDims.btnSize} ${shieldDims.btnSize}`}
                 aria-hidden="true"
               >
                 <circle
-                  cx="48"
-                  cy="48"
-                  r={RING_RADIUS}
+                  cx={center}
+                  cy={center}
+                  r={shieldDims.ringRadius}
                   fill="none"
                   stroke="rgba(255, 255, 255, 0.2)"
                   strokeWidth="4.5"
                 />
                 <circle
                   ref={ringCircleRef}
-                  cx="48"
-                  cy="48"
-                  r={RING_RADIUS}
+                  cx={center}
+                  cy={center}
+                  r={shieldDims.ringRadius}
                   fill="none"
                   stroke="#7ED957"
                   strokeWidth="5"
                   strokeLinecap="round"
-                  strokeDasharray={RING_CIRCUMFERENCE}
+                  strokeDasharray={ringCircumference}
                   strokeDashoffset={
-                    RING_CIRCUMFERENCE * (1 - (activated ? 1 : holdProgress))
+                    ringCircumference * (1 - (activated ? 1 : holdProgress))
                   }
                 />
               </svg>
 
               <span
                 className="shield-hold-120-core"
-                style={{ width: 64, height: 64 }}
+                style={{ width: shieldDims.coreSize, height: shieldDims.coreSize }}
                 aria-hidden="true"
               >
                 <svg
-                  width="32"
-                  height="32"
+                  width="26"
+                  height="26"
                   viewBox="0 0 24 24"
                   fill={activated ? 'rgba(126,217,87,0.25)' : 'none'}
                   stroke={activated ? '#7ED957' : '#FFFFFF'}

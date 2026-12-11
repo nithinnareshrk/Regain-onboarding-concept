@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRegaDock } from '../context/RegaDockContext';
 import {
   getExamDisplayName,
@@ -11,10 +11,13 @@ interface Fear3ScreenProps {
   examPreparing: ExamPreparingChoice | null;
   exam: ExamId | null;
   customExamLabel?: string | null;
+  onSafeChange?: (safe: boolean) => void;
   onNext: () => void;
 }
 
 type PingKey = 'reels' | 'messages' | 'notifications';
+
+const TRANSITION_MS = 600;
 
 const PING_SOURCES: ReadonlyArray<{
   id: PingKey;
@@ -26,6 +29,10 @@ const PING_SOURCES: ReadonlyArray<{
   { id: 'messages', label: 'Messages', anchorRatio: 0.5, phaseOffsetSec: 0.85 },
   { id: 'notifications', label: 'Alerts', anchorRatio: 0.83, phaseOffsetSec: 1.7 },
 ];
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
 
 function PingChipIcon({ id }: { id: PingKey }) {
   switch (id) {
@@ -56,6 +63,7 @@ export function Fear3Screen({
   examPreparing,
   exam,
   customExamLabel,
+  onSafeChange,
   onNext,
 }: Fear3ScreenProps) {
   const prefersReduced = useReducedMotion();
@@ -67,6 +75,25 @@ export function Fear3Screen({
 
   const activePingCount = PING_SOURCES.filter((p) => !silenced[p.id]).length;
   const allSilenced = activePingCount === 0;
+
+  const allSilencedRef = useRef(allSilenced);
+  const safeTransitionStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    allSilencedRef.current = allSilenced;
+    if (allSilenced && safeTransitionStartRef.current === null) {
+      safeTransitionStartRef.current = performance.now();
+    } else if (!allSilenced) {
+      safeTransitionStartRef.current = null;
+    }
+    onSafeChange?.(allSilenced);
+  }, [allSilenced, onSafeChange]);
+
+  useEffect(() => {
+    return () => {
+      onSafeChange?.(false);
+    };
+  }, [onSafeChange]);
 
   useRegaDock({
     visible: true,
@@ -96,8 +123,8 @@ export function Fear3Screen({
     if (!ctx) return;
 
     const w = 310;
-    const h = 136;
-    const focusY = 58; // Steady green focus baseline near upper-middle
+    const h = 132;
+    const focusY = 56;
     const padX = 14;
     const usableW = w - padX * 2;
 
@@ -114,6 +141,20 @@ export function Fear3Screen({
       lastTime = now;
       const elapsedSec = (now - startTime) / 1000;
 
+      // 0 -> 1 over 600ms ease-out once all pings are silenced
+      let safeBlend = 0;
+      if (allSilencedRef.current) {
+        if (prefersReduced || safeTransitionStartRef.current === null) {
+          safeBlend = 1;
+        } else {
+          const raw = Math.min(
+            1,
+            Math.max(0, (now - safeTransitionStartRef.current) / TRANSITION_MS)
+          );
+          safeBlend = 1 - Math.pow(1 - raw, 3);
+        }
+      }
+
       const knockPeriod = 2.55;
       const laneStates: Array<{
         id: PingKey;
@@ -122,8 +163,8 @@ export function Fear3Screen({
         dropY: number;
         isSilenced: boolean;
         heat: number;
-        dropProgress: number; // 0..1 while red ping drop falls onto line, -1 otherwise
-        ringPhase: number; // 0..1 expanding shockwave after impact
+        dropProgress: number;
+        ringPhase: number;
       }> = [];
 
       for (const src of PING_SOURCES) {
@@ -136,33 +177,42 @@ export function Fear3Screen({
             id: src.id,
             label: src.label,
             x: laneX,
-            dropY: isSilenced ? 0 : 38,
+            dropY: isSilenced ? 0 : 36,
             isSilenced,
-            heat: isSilenced ? 0 : 0.92,
+            heat: isSilenced ? 0 : 0.95,
             dropProgress: -1,
             ringPhase: -1,
           });
         } else {
           const cycle = (elapsedSec + src.phaseOffsetSec) % knockPeriod;
-          // Phase 0..0.32s: visible red notification ping drops from top onto focusY
-          // Phase 0.32..2.55s: impact knocks focus beam downward into a sharp red dip that slowly recovers
           const impactTime = cycle - 0.32;
           const dropProgress = !isSilenced && cycle < 0.32 ? cycle / 0.32 : -1;
           const impulse =
             !isSilenced && impactTime >= 0 ? Math.exp(-impactTime * 1.65) : 0;
           const target = isSilenced ? 0 : Math.max(0.24, impulse);
           const cur = severityRef.current[src.id];
-          const lerpSpeed = isSilenced ? 0.012 : impactTime >= 0 && impactTime < 0.14 ? 0.045 : 0.016;
+          // 600ms smooth ease-out healing when silenced
+          const lerpSpeed = isSilenced
+            ? 0.0085
+            : impactTime >= 0 && impactTime < 0.14
+            ? 0.045
+            : 0.016;
           const next = cur + (target - cur) * Math.min(1, dt * lerpSpeed);
-          severityRef.current[src.id] = next;
+          severityRef.current[src.id] = allSilencedRef.current
+            ? next * (1 - safeBlend * 0.35)
+            : next;
+
+          const effectiveSev = allSilencedRef.current
+            ? severityRef.current[src.id] * (1 - safeBlend)
+            : severityRef.current[src.id];
 
           laneStates.push({
             id: src.id,
             label: src.label,
             x: laneX,
-            dropY: next * 44, // Always knocks focus DOWNWARD ("focus drop") so the dip points straight toward that app's button!
+            dropY: effectiveSev * 42,
             isSilenced,
-            heat: Math.min(1, next * 1.3),
+            heat: Math.min(1, effectiveSev * 1.35) * (1 - safeBlend),
             dropProgress,
             ringPhase:
               !isSilenced && impactTime >= 0 && impactTime < 0.72
@@ -176,36 +226,44 @@ export function Fear3Screen({
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, w, h);
 
-      // Target steady-focus dashed guide line + label
+      // Target guide line transitions from warm-red tint while broken to glowing green when safe
+      const guideR = Math.round(lerp(224, 126, safeBlend));
+      const guideG = Math.round(lerp(107, 217, safeBlend));
+      const guideB = Math.round(lerp(92, 87, safeBlend));
       ctx.beginPath();
       ctx.moveTo(padX, focusY);
       ctx.lineTo(w - padX, focusY);
-      ctx.strokeStyle = 'rgba(126, 217, 87, 0.22)';
+      ctx.strokeStyle = `rgba(${guideR}, ${guideG}, ${guideB}, ${lerp(
+        0.2,
+        0.34,
+        safeBlend
+      ).toFixed(3)})`;
       ctx.lineWidth = 1.2;
       ctx.setLineDash([4, 4]);
       ctx.stroke();
       ctx.setLineDash([]);
 
       ctx.font = '600 9.5px "Plus Jakarta Sans", sans-serif';
-      ctx.fillStyle = 'rgba(168, 177, 170, 0.72)';
+      ctx.fillStyle =
+        safeBlend > 0.5
+          ? `rgba(126, 217, 87, ${lerp(0.6, 0.88, safeBlend).toFixed(2)})`
+          : 'rgba(168, 177, 170, 0.72)';
       ctx.textAlign = 'left';
       ctx.fillText('STEADY FOCUS TARGET', padX + 2, focusY - 10);
 
-      // Vertical lane connectors from each dip down toward its matching chip button below
       for (const ls of laneStates) {
         const dipTipY = focusY + ls.dropY;
         ctx.beginPath();
         ctx.moveTo(ls.x, dipTipY + 5);
         ctx.lineTo(ls.x, h - 4);
         ctx.strokeStyle = ls.isSilenced
-          ? 'rgba(126, 217, 87, 0.14)'
+          ? `rgba(126, 217, 87, ${lerp(0.14, 0.28, safeBlend).toFixed(2)})`
           : `rgba(224, 107, 92, ${(0.22 + ls.heat * 0.28).toFixed(2)})`;
         ctx.lineWidth = 1.2;
         ctx.setLineDash([2.5, 3.5]);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Falling red notification ping dot striking the line from above
         if (ls.dropProgress >= 0) {
           const py = 12 + ls.dropProgress * (focusY - 12);
           ctx.beginPath();
@@ -222,7 +280,6 @@ export function Fear3Screen({
           ctx.fill();
         }
 
-        // Shockwave ring + "PING" flash at the break point
         if (ls.ringPhase >= 0) {
           const ringR = 5 + ls.ringPhase * 19;
           const alpha = (1 - ls.ringPhase) * 0.65;
@@ -232,9 +289,24 @@ export function Fear3Screen({
           ctx.lineWidth = 1.7;
           ctx.stroke();
         }
+
+        // Calm green protective ring aura when safeBlend > 0
+        if (safeBlend > 0.02 && !prefersReduced) {
+          const safeRingR = 5 + safeBlend * 9;
+          ctx.beginPath();
+          ctx.arc(ls.x, nodeYFor(focusY, ls.dropY), safeRingR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(126, 217, 87, ${(
+            (1 - safeBlend * 0.65) *
+            safeBlend *
+            0.55
+          ).toFixed(3)})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
       }
 
-      // Draw continuous focus line (steady lime-green beam pulled downward into warm-red dips by active pings)
+      // While chips remain, red dominates where knocked off course; when all cleared, transitions smoothly to glowing green
+      const baseRedMix = 1 - safeBlend;
       const samples = 84;
       const sigma2 = 2 * 20 * 20;
       let prevX = padX;
@@ -246,7 +318,7 @@ export function Fear3Screen({
 
         const calmRipple = prefersReduced
           ? 0
-          : Math.sin(ratio * Math.PI * 2 - elapsedSec * 1.9) * 0.9;
+          : Math.sin(ratio * Math.PI * 2 - elapsedSec * 1.9) * 0.85;
 
         let dip = 0;
         let localHeat = 0;
@@ -258,12 +330,18 @@ export function Fear3Screen({
           localHeat = Math.max(localHeat, ls.heat * weight);
         }
 
+        // Keep line warm-tinted while pings remain, healing completely to pure lime-green as safeBlend -> 1
+        const effectiveRedness = Math.min(
+          1,
+          Math.max(localHeat, baseRedMix * 0.32 * (activeCountFromRef(silencedRef.current) / 3))
+        ) * baseRedMix;
+
         const y = focusY + calmRipple + dip;
 
         if (s > 0) {
-          const r = Math.round(126 + (224 - 126) * localHeat);
-          const g = Math.round(217 + (107 - 217) * localHeat);
-          const b = Math.round(87 + (92 - 87) * localHeat);
+          const r = Math.round(lerp(126, 224, effectiveRedness));
+          const g = Math.round(lerp(217, 107, effectiveRedness));
+          const b = Math.round(lerp(87, 92, effectiveRedness));
 
           ctx.beginPath();
           ctx.moveTo(prevX, prevY);
@@ -278,21 +356,21 @@ export function Fear3Screen({
         prevY = y;
       }
 
-      // Lane impact nodes along the focus line
       for (const ls of laneStates) {
         const nodeY = focusY + ls.dropY;
-        const r = Math.round(126 + (224 - 126) * ls.heat);
-        const g = Math.round(217 + (107 - 217) * ls.heat);
-        const b = Math.round(87 + (92 - 87) * ls.heat);
+        const nodeRed = ls.isSilenced ? 0 : Math.max(0.6, ls.heat) * baseRedMix;
+        const r = Math.round(lerp(126, 224, nodeRed));
+        const g = Math.round(lerp(217, 107, nodeRed));
+        const b = Math.round(lerp(87, 92, nodeRed));
 
         ctx.beginPath();
-        ctx.arc(ls.x, nodeY, ls.isSilenced ? 3.5 : 4.5, 0, Math.PI * 2);
+        ctx.arc(ls.x, nodeY, ls.isSilenced ? 3.8 : 4.5, 0, Math.PI * 2);
         ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         ctx.fill();
 
-        if (!ls.isSilenced && ls.heat > 0.35) {
+        if (!ls.isSilenced && ls.heat > 0.35 && baseRedMix > 0.2) {
           ctx.font = '700 9px "Plus Jakarta Sans", sans-serif';
-          ctx.fillStyle = 'rgba(224, 107, 92, 0.92)';
+          ctx.fillStyle = `rgba(224, 107, 92, ${(0.92 * baseRedMix).toFixed(2)})`;
           ctx.textAlign = 'center';
           ctx.fillText('Focus drop', ls.x, Math.min(h - 8, nodeY + 15));
         }
@@ -300,7 +378,7 @@ export function Fear3Screen({
 
       ctx.restore();
 
-      if (!prefersReduced) {
+      if (!prefersReduced || (allSilencedRef.current && safeBlend < 1)) {
         rafId = requestAnimationFrame(draw);
       }
     };
@@ -309,31 +387,68 @@ export function Fear3Screen({
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [prefersReduced]);
+  }, [allSilenced, prefersReduced]);
 
   const isYesPath = examPreparing === 'yes';
   const examName = getExamDisplayName(exam, customExamLabel);
 
   return (
-    <div className="screen-container">
+    <div
+      className="screen-container fear-convertible-screen"
+      data-state={allSilenced ? 'safe' : 'concern'}
+    >
       <div className="interruption-screen-body">
-        <div className="story-header-center">
-          <h1 className="headline-lg">
-            {isYesPath ? (
-              <>
-                Your <span className="accent-red">{examName}</span> prep needs steady
-                focus.
-              </>
+        <div className="story-header-center fear-crossfade-header">
+          <AnimatePresence mode="wait" initial={false}>
+            {allSilenced ? (
+              <motion.div
+                key="fear3-safe-copy"
+                initial={prefersReduced ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={prefersReduced ? undefined : { opacity: 0 }}
+                transition={{
+                  duration: prefersReduced ? 0 : 0.6,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+              >
+                <h1 className="headline-lg">
+                  <span className="fear-dynamic-accent">Quiet locked in.</span> Now
+                  you can actually hear yourself think.
+                </h1>
+                <p className="subline">
+                  All those pings are silenced. Your focus line is steady.
+                </p>
+              </motion.div>
             ) : (
-              <>
-                Your <span className="accent-red">goals</span> need steady focus.
-              </>
+              <motion.div
+                key="fear3-concern-copy"
+                initial={false}
+                animate={{ opacity: 1 }}
+                exit={prefersReduced ? undefined : { opacity: 0 }}
+                transition={{
+                  duration: prefersReduced ? 0 : 0.3,
+                  ease: 'easeOut',
+                }}
+              >
+                <h1 className="headline-lg">
+                  {isYesPath ? (
+                    <>
+                      Your <span className="fear-dynamic-accent">{examName}</span> prep
+                      needs steady focus.
+                    </>
+                  ) : (
+                    <>
+                      Your <span className="fear-dynamic-accent">goals</span> need
+                      steady focus.
+                    </>
+                  )}
+                </h1>
+                <p className="subline">Every scroll makes it harder to get back.</p>
+              </motion.div>
             )}
-          </h1>
-          <p className="subline">Every scroll makes it harder to get back.</p>
+          </AnimatePresence>
         </div>
 
-        {/* Clear 3-lane interruption diagram: status legend + focus drop beam + aligned mute chips */}
         <div className="focus-line-card">
           <div className="focus-card-status-row">
             <span
@@ -356,7 +471,7 @@ export function Fear3Screen({
           <canvas
             ref={canvasRef}
             className="focus-wave-canvas"
-            style={{ width: '100%', height: 'auto', aspectRatio: '310 / 136', display: 'block' }}
+            style={{ width: '100%', height: 'auto', aspectRatio: '310 / 132', display: 'block' }}
             role="img"
             aria-label="Steady green focus line pulled downward into red focus drops by unsilenced app pings"
           />
@@ -405,7 +520,7 @@ export function Fear3Screen({
           <p className="interruption-card-hint">
             {allSilenced
               ? 'All pings muted — your focus line stays green and steady'
-              : 'Red pings pull your focus line down — tap each app above to mute it'}
+              : 'Tap each ping above to silence it'}
           </p>
         </div>
       </div>
@@ -417,4 +532,12 @@ export function Fear3Screen({
       </div>
     </div>
   );
+}
+
+function nodeYFor(focusY: number, dropY: number): number {
+  return focusY + dropY;
+}
+
+function activeCountFromRef(s: Record<PingKey, boolean>): number {
+  return (s.reels ? 0 : 1) + (s.messages ? 0 : 1) + (s.notifications ? 0 : 1);
 }

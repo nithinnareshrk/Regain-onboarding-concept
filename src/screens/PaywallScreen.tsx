@@ -3,9 +3,12 @@ import { RegainMark } from '../components/RegainMark';
 import { Toast } from '../components/Toast';
 import { useRegaDock } from '../context/RegaDockContext';
 import {
+  getPlannedDailyHours,
+  getPlannedMonthlyHours,
   getScheduleDisplayLabel,
   getStudyPhrase,
   isNonSchoolExam,
+  isSchoolExam,
   type OnboardingState,
 } from '../types/onboarding';
 
@@ -56,8 +59,19 @@ export function PaywallScreen({ answers, onRestart }: PaywallScreenProps) {
   };
 
   const isNonSchool = isNonSchoolExam(answers.examPreparing, answers.exam);
-  const features = isNonSchool ? NON_SCHOOL_FEATURES : DEFAULT_FEATURES;
+  const isSchool = isSchoolExam(answers.examPreparing, answers.exam);
+  const showLectureSafeBenefit =
+    isNonSchool || (isSchool && answers.distractions.includes('youtube'));
+  const features = showLectureSafeBenefit ? NON_SCHOOL_FEATURES : DEFAULT_FEATURES;
   const scheduleLabel = getScheduleDisplayLabel(answers.schedule, answers.homeBy);
+  const secondScheduleLabel = answers.secondSchedule
+    ? getScheduleDisplayLabel(answers.secondSchedule, answers.homeBy)
+    : null;
+  const plannedDaily = getPlannedDailyHours(answers.schedule, answers.secondSchedule);
+  const plannedMonthly = getPlannedMonthlyHours(
+    answers.schedule,
+    answers.secondSchedule
+  );
   const studyPhrase = getStudyPhrase(answers, 'studies');
   const isSuggestedBySomeone = answers.reason === 'Someone suggested it';
 
@@ -122,8 +136,12 @@ export function PaywallScreen({ answers, onRestart }: PaywallScreenProps) {
             <span className="paywall-plan-dot" aria-hidden="true" />
             <span>
               Plan ready for <strong>{studyPhrase}</strong> •{' '}
-              <strong>{scheduleLabel}</strong>
-              {answers.goal ? ` (${answers.goal} hr/day)` : ''}.
+              <strong>
+                {secondScheduleLabel
+                  ? `${scheduleLabel} + ${secondScheduleLabel}`
+                  : scheduleLabel}
+              </strong>{' '}
+              ({plannedDaily} hrs/day • {plannedMonthly} hrs/mo).
             </span>
           </div>
         </div>
