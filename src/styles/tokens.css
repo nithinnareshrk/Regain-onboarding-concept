@@ -1,0 +1,53 @@
+:root {
+  /* 8pt spacing scale (8 / 16 / 24 / 32 / 48) */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-6: 48px;
+
+  /* Core surfaces */
+  --bg-page: #050605;
+  --bg-screen: #0b0b0b;
+  --bg-surface: #1a1a1a;
+  --bg-surface-hover: #212121;
+  --bg-bubble: #1f1f1f;
+  --bg-selected: #14231a;
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-medium: rgba(255, 255, 255, 0.15);
+  --border-selected: #4f9a3c;
+
+  /* Brand & semantic accents */
+  --accent-green: #7ed957;
+  --accent-green-soft: rgba(126, 217, 87, 0.16);
+  --accent-green-glow: rgba(126, 217, 87, 0.28);
+  --accent-warm-red: #e06b5c;
+  --accent-warm-red-dim: rgba(224, 107, 92, 0.55);
+
+  /* Text */
+  --text-primary: #f5f7f5;
+  --text-secondary: #a8b1aa;
+  --text-muted: #868f88;
+  --text-dark: #0b0b0b;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Layout & radii */
+  --header-height: 56px;
+  --screen-pad: 24px;
+  --radius-card: 16px;
+  --radius-bubble: 16px;
+  --radius-pill: 9999px;
+  --radius-frame: 40px;
+
+  /* Tap targets & heights */
+  --btn-height: 56px;
+  --card-height: 56px;
+  --tap-min: 48px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
