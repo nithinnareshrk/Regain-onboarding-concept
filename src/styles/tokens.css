@@ -38,8 +38,9 @@
   /* Layout & radii */
   --header-height: 56px;
   --screen-pad: 24px;
-  --radius-card: 16px;
-  --radius-bubble: 16px;
+  --radius-card: 24px;
+  --radius-option: 28px;
+  --radius-bubble: 22px;
   --radius-pill: 9999px;
   --radius-frame: 40px;
 

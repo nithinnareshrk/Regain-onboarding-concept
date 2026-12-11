@@ -81,19 +81,19 @@ export function getScreenTimeReaction(band: ScreenTimeId): ReactionSpec {
     case '6to9':
       return {
         initialExpression: 'hmm',
-        finalExpression: 'determined',
+        finalExpression: 'smile',
         text: "Hmm... let's win some back.",
       };
     case '9to12':
       return {
         initialExpression: 'concerned',
-        finalExpression: 'determined',
+        finalExpression: 'smile',
         text: "That's a lot. I've got you.",
       };
     case '12plus':
       return {
         initialExpression: 'concerned',
-        finalExpression: 'determined',
+        finalExpression: 'smile',
         text: "We'll fix this together.",
       };
   }
@@ -108,7 +108,7 @@ export function getGoalReaction(hours: GoalHours): ReactionSpec {
       };
     case 4:
       return {
-        initialExpression: 'determined',
+        initialExpression: 'smile',
         text: 'Solid goal.',
       };
     case 6:
@@ -124,7 +124,7 @@ export function getReasonReaction(reason: ReasonChoice): ReactionSpec {
   switch (reason) {
     case 'I get distracted too easily':
       return {
-        initialExpression: 'determined',
+        initialExpression: 'smile',
         text: "That's exactly what I'm here for.",
       };
     case 'I want to study more':

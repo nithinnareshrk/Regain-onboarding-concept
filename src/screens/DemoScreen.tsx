@@ -8,8 +8,8 @@ interface DemoScreenProps {
   onNext: () => void;
 }
 
-function GenericSocialIcon({ size = 26 }: { size?: number }) {
-  // Generic stylized media-frame shape (not the real Instagram logo)
+function GenericReelsIcon({ size = 26 }: { size?: number }) {
+  // Generic clapper / short-video play icon
   return (
     <svg
       width={size}
@@ -22,9 +22,15 @@ function GenericSocialIcon({ size = 26 }: { size?: number }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
-      <circle cx="12" cy="12" r="3.6" />
-      <circle cx="17.2" cy="6.8" r="0.9" fill="currentColor" stroke="none" />
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+      <line x1="3.5" y1="8.5" x2="20.5" y2="8.5" />
+      <line x1="8.5" y1="3.5" x2="6.5" y2="8.5" />
+      <line x1="15.5" y1="3.5" x2="13.5" y2="8.5" />
+      <polygon
+        points="10.2,11.6 10.2,17.2 15.2,14.4"
+        fill="currentColor"
+        stroke="none"
+      />
     </svg>
   );
 }
@@ -45,7 +51,7 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
     if (blockedOpen) {
       audioManager.playVoice(
         '21-blocked',
-        "Instagram is blocked during focus. See? I've got it covered."
+        "Reels app is blocked during focus. See? I've got it covered."
       );
     }
     return () => {
@@ -57,7 +63,7 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
     <div className="screen-container" style={{ position: 'relative' }}>
       <div className="question-fixed-header">
         <h1 className="question-heading">
-          Let&apos;s try it. Go ahead and open Instagram.
+          Let&apos;s try it. Go ahead and open Reels app.
         </h1>
       </div>
 
@@ -99,12 +105,12 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
               type="button"
               className="mock-app-tile mock-app-tile--target"
               onClick={() => setBlockedOpen(true)}
-              aria-label="Open Instagram"
+              aria-label="Open Reels app"
             >
-              <div className="mock-app-icon mock-app-icon--social">
-                <GenericSocialIcon size={25} />
+              <div className="mock-app-icon mock-app-icon--reels">
+                <GenericReelsIcon size={25} />
               </div>
-              <span className="mock-app-name">Instagram</span>
+              <span className="mock-app-name">Reels app</span>
             </button>
 
             <div className="mock-app-tile mock-app-tile--inert" aria-hidden="true">
@@ -131,18 +137,17 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
 
             <div className="mock-app-tile mock-app-tile--inert" aria-hidden="true">
               <div className="mock-app-icon">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" strokeLinecap="round" />
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
                 </svg>
               </div>
-              <span className="mock-app-name">Study PDF</span>
+              <span className="mock-app-name">Weather</span>
             </div>
           </div>
         </div>
 
         <p className="micro-action-hint" style={{ marginTop: 14 }}>
-          Tap the highlighted Instagram tile above (or button below)
+          Tap the highlighted Reels app tile above (or button below)
         </p>
       </div>
 
@@ -152,7 +157,7 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
           className="btn-primary"
           onClick={() => setBlockedOpen(true)}
         >
-          Open Instagram
+          Open Reels app
         </button>
       </div>
 
@@ -162,7 +167,7 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
             className="block-overlay"
             role="dialog"
             aria-modal="true"
-            aria-label="Instagram is blocked during focus"
+            aria-label="Reels app is blocked during focus"
             initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 18 }}
@@ -175,7 +180,7 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
 
             <div className="block-center">
               <div className="blocked-icon-wrap">
-                <GenericSocialIcon size={38} />
+                <GenericReelsIcon size={38} />
                 <span className="blocked-ban-badge" aria-hidden="true">
                   <svg
                     width="18"
@@ -193,7 +198,7 @@ export function DemoScreen({ onNext }: DemoScreenProps) {
               </div>
 
               <h1 className="headline-lg" style={{ maxWidth: '88%' }}>
-                Instagram is blocked during focus
+                Reels app is blocked during focus
               </h1>
             </div>
 

@@ -11,6 +11,7 @@ interface QuestionStageLayoutProps {
   children: ReactNode;
   regaExpression: RegaBaseExpression;
   regaBubbleText: string | null;
+  regaBubbleBadge?: string | null;
   regaGestureSeq: number;
   regaGestureMode: RegaGestureMode;
   continueDisabled?: boolean;
@@ -25,6 +26,7 @@ export function QuestionStageLayout({
   children,
   regaExpression,
   regaBubbleText,
+  regaBubbleBadge = null,
   regaGestureSeq,
   regaGestureMode,
   continueDisabled = false,
@@ -42,6 +44,7 @@ export function QuestionStageLayout({
     visible: true,
     expression: regaExpression,
     bubbleText: regaBubbleText,
+    bubbleBadge: regaBubbleBadge,
     gestureSeq: regaGestureSeq,
     gestureMode: regaGestureMode,
   });

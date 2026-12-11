@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 interface OptionCardProps {
   label: string;
   badgeText?: string;
+  pillTag?: string;
   selected: boolean;
   variant: 'single' | 'multi';
   disabled?: boolean;
@@ -13,6 +14,7 @@ interface OptionCardProps {
 export function OptionCard({
   label,
   badgeText,
+  pillTag,
   selected,
   variant,
   disabled = false,
@@ -37,7 +39,10 @@ export function OptionCard({
       }}
     >
       <span className="option-card-copy">
-        <span className="option-card-label">{label}</span>
+        <span className="option-card-title-row">
+          <span className="option-card-label">{label}</span>
+          {pillTag ? <span className="option-card-pro-pill">{pillTag}</span> : null}
+        </span>
         {badgeText ? <span className="option-card-badge">{badgeText}</span> : null}
       </span>
 

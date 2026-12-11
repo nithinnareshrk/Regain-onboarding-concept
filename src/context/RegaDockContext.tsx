@@ -15,6 +15,7 @@ export interface RegaDockConfig {
   visible?: boolean;
   expression: RegaBaseExpression;
   bubbleText?: string | null;
+  bubbleBadge?: string | null;
   gestureSeq?: number;
   gestureMode?: RegaGestureMode;
   onTap?: (() => void) | null;
@@ -26,6 +27,7 @@ const DEFAULT_CONFIG: RegaDockConfig = {
   visible: false,
   expression: 'smile',
   bubbleText: null,
+  bubbleBadge: null,
   gestureSeq: 0,
   gestureMode: 'nod',
   onTap: null,
@@ -38,6 +40,7 @@ function isSameConfig(a: RegaDockConfig, b: RegaDockConfig): boolean {
     a.visible === b.visible &&
     a.expression === b.expression &&
     a.bubbleText === b.bubbleText &&
+    a.bubbleBadge === b.bubbleBadge &&
     a.gestureSeq === b.gestureSeq &&
     a.gestureMode === b.gestureMode &&
     a.onTap === b.onTap &&
@@ -72,6 +75,7 @@ export function useRegaDock(config: RegaDockConfig): void {
     visible = true,
     expression,
     bubbleText = null,
+    bubbleBadge = null,
     gestureSeq = 0,
     gestureMode = 'nod',
     onTap = null,
@@ -85,6 +89,7 @@ export function useRegaDock(config: RegaDockConfig): void {
       visible,
       expression,
       bubbleText,
+      bubbleBadge,
       gestureSeq,
       gestureMode,
       onTap,
@@ -97,6 +102,7 @@ export function useRegaDock(config: RegaDockConfig): void {
     visible,
     expression,
     bubbleText,
+    bubbleBadge,
     gestureSeq,
     gestureMode,
     onTap,
@@ -116,6 +122,7 @@ export function AnchoredRegaDock() {
   const {
     expression,
     bubbleText,
+    bubbleBadge,
     gestureSeq = 0,
     gestureMode = 'nod',
     onTap,
@@ -150,13 +157,16 @@ export function AnchoredRegaDock() {
       <AnimatePresence mode="wait" initial={false}>
         {bubbleText ? (
           <motion.div
-            key={bubbleText}
+            key={`${bubbleBadge ?? ''}-${bubbleText}`}
             className="rega-overhead-bubble"
             initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: prefersReduced ? 0 : 0.12 }}
           >
+            {bubbleBadge ? (
+              <span className="rega-bubble-pro-pill">{bubbleBadge}</span>
+            ) : null}
             <span>{bubbleText}</span>
           </motion.div>
         ) : null}

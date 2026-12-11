@@ -27,17 +27,18 @@ const WAVE_BANDS = 16;
 const ROW_STAGGER_MS = 80;
 
 function traceShieldPath(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const s = w / 194;
   const cx = w / 2;
-  const topY = 10;
-  const shoulderY = 40;
-  const sideXPad = 18;
+  const topY = 10 * s;
+  const shoulderY = 40 * s;
+  const sideXPad = 18 * s;
   const midY = h * 0.54;
-  const bottomY = h - 10;
+  const bottomY = h - 10 * s;
 
   ctx.beginPath();
   ctx.moveTo(cx, topY);
   // Top-right crest
-  ctx.quadraticCurveTo(w * 0.74, topY + 12, w - sideXPad, shoulderY);
+  ctx.quadraticCurveTo(w * 0.74, topY + 12 * s, w - sideXPad, shoulderY);
   // Right flank curving down to tip
   ctx.lineTo(w - sideXPad, midY);
   ctx.bezierCurveTo(
@@ -58,7 +59,7 @@ function traceShieldPath(ctx: CanvasRenderingContext2D, w: number, h: number) {
     midY
   );
   ctx.lineTo(sideXPad, shoulderY);
-  ctx.quadraticCurveTo(w * 0.26, topY + 12, cx, topY);
+  ctx.quadraticCurveTo(w * 0.26, topY + 12 * s, cx, topY);
   ctx.closePath();
 }
 
@@ -72,19 +73,20 @@ interface PrecomputedDot {
 
 function buildCalendarDots(w: number, h: number, isShield: boolean): PrecomputedDot[] {
   const dots: PrecomputedDot[] = [];
-  const gridWidth = isShield ? w - 68 : w - 58;
-  const gridHeight = isShield ? h - 76 : h - 62;
-  const startX = (w - gridWidth) / 2 + 5;
-  const startY = isShield ? 42 : 34;
+  const s = isShield ? w / 194 : 1;
+  const gridWidth = isShield ? w - 68 * s : w - 58;
+  const gridHeight = isShield ? h - 76 * s : h - 62;
+  const startX = (w - gridWidth) / 2 + 5 * s;
+  const startY = isShield ? 42 * s : 34;
 
   const colStep = gridWidth / MONTH_COLS;
   const rowStep = gridHeight / MONTH_ROWS;
 
-  const dotPitchX = Math.min(9.5, (colStep - 14) / (DAYS_COLS - 1));
-  const dotPitchY = Math.min(8.8, (rowStep - 18) / (DAYS_ROWS - 1));
+  const dotPitchX = Math.min(9.5 * s, (colStep - 14 * s) / (DAYS_COLS - 1));
+  const dotPitchY = Math.min(8.8 * s, (rowStep - 18 * s) / (DAYS_ROWS - 1));
 
   const minY = startY;
-  const maxY = startY + (MONTH_ROWS - 1) * rowStep + 11 + (DAYS_ROWS - 1) * dotPitchY;
+  const maxY = startY + (MONTH_ROWS - 1) * rowStep + 11 * s + (DAYS_ROWS - 1) * dotPitchY;
   const spanY = Math.max(1, maxY - minY);
 
   for (let m = 0; m < MONTH_COLS * MONTH_ROWS; m++) {
@@ -111,11 +113,11 @@ function buildCalendarDots(w: number, h: number, isShield: boolean): Precomputed
       });
     }
 
-    // 6x5 day grid (30 days)
+    // Day grid
     for (let dr = 0; dr < DAYS_ROWS; dr++) {
       for (let dc = 0; dc < DAYS_COLS; dc++) {
         const dx = ox + dc * dotPitchX;
-        const dy = oy + 10 + dr * dotPitchY;
+        const dy = oy + 10 * s + dr * dotPitchY;
         dots.push({
           x: dx,
           y: dy,
@@ -197,6 +199,7 @@ export function DottedCalendar({
       }
 
       // Draw all calendar dots
+      const dotScale = isShield ? width / 194 : 1;
       const totalDaysPerMonth = DAYS_COLS * DAYS_ROWS;
       for (let i = 0; i < dots.length; i++) {
         const dot = dots[i];
@@ -219,23 +222,23 @@ export function DottedCalendar({
           }
         }
 
-        let radius = dot.dayIndex === -1 ? 1.0 : isLostDot ? 1.75 : 1.35;
+        let radius = (dot.dayIndex === -1 ? 1.0 : isLostDot ? 1.75 : 1.35) * dotScale;
         let fillStyle = 'rgba(232, 236, 232, 0.28)';
 
         if (rowWaveProgress > 0) {
           // Crest pop when wave passes this row
           const crest =
             rowWaveProgress > 0 && rowWaveProgress < 1
-              ? Math.sin(rowWaveProgress * Math.PI) * 0.65
+              ? Math.sin(rowWaveProgress * Math.PI) * 0.65 * dotScale
               : 0;
           if (isLostDot) {
-            radius = (dot.dayIndex === -1 ? 1.1 : 1.9) + crest;
+            radius = (dot.dayIndex === -1 ? 1.1 : 1.9) * dotScale + crest;
             fillStyle =
               rowWaveProgress >= 1
                 ? 'rgba(126, 217, 87, 0.96)'
                 : `rgba(126, 217, 87, ${(0.45 + 0.51 * rowWaveProgress).toFixed(2)})`;
           } else {
-            radius = (dot.dayIndex === -1 ? 1.05 : 1.55) + crest * 0.45;
+            radius = (dot.dayIndex === -1 ? 1.05 : 1.55) * dotScale + crest * 0.45;
             fillStyle = `rgba(158, 228, 130, ${(0.28 + 0.22 * rowWaveProgress).toFixed(
               2
             )})`;

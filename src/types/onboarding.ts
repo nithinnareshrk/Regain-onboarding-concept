@@ -46,20 +46,43 @@ export type DistractionId =
   | 'games'
   | 'notifications';
 
+export type StudyAppId =
+  | 'youtube_lectures'
+  | 'pdfs_drive'
+  | 'telegram'
+  | 'test_series'
+  | 'none';
+
 export type ScreenTimeId = 'under3' | '3to6' | '6to9' | '9to12' | '12plus';
 
 export type PeakId = 'waking' | 'afterSchool' | 'evenings' | 'lateNight';
 
 export type GoalHours = 2 | 4 | 6 | 8;
 
-export type ScheduleId = 'morning' | 'afternoon' | 'evening' | 'night';
+export type ScheduleId =
+  | '4-6'
+  | '5-7'
+  | '6-8'
+  | '7-9'
+  | '8-10'
+  | '9-11'
+  | 'morning'
+  | 'afternoon'
+  | 'evening'
+  | 'night';
 
-export type HomeById = '3 PM' | '4 PM' | '5 PM' | '6 PM+';
+export type SchoolHomeById = '3 PM' | '4 PM' | '5 PM' | '6 PM+';
+export type HomeById = SchoolHomeById | 'I study at home';
 
 export interface PermissionsState {
   usage: boolean;
   overlay: boolean;
   background: boolean;
+}
+
+export interface ProLinesShownState {
+  studyAppsYouTube: boolean;
+  distractionsYouTube: boolean;
 }
 
 export interface OnboardingState {
@@ -68,6 +91,8 @@ export interface OnboardingState {
   exam: ExamId | null;
   customExamLabel: string | null;
   distractions: DistractionId[];
+  studyApps: StudyAppId[];
+  proLinesShown: ProLinesShownState;
   screenTime: ScreenTimeId | null;
   peak: PeakId[];
   goal: GoalHours | null;
@@ -75,6 +100,7 @@ export interface OnboardingState {
   scheduleTouched: boolean;
   homeBy: HomeById | null;
   permissions: PermissionsState;
+  permissionsDeferred: boolean;
 }
 
 export const INITIAL_ONBOARDING_STATE: OnboardingState = {
@@ -83,6 +109,11 @@ export const INITIAL_ONBOARDING_STATE: OnboardingState = {
   exam: null,
   customExamLabel: null,
   distractions: [],
+  studyApps: [],
+  proLinesShown: {
+    studyAppsYouTube: false,
+    distractionsYouTube: false,
+  },
   screenTime: null,
   peak: [],
   goal: null,
@@ -94,7 +125,25 @@ export const INITIAL_ONBOARDING_STATE: OnboardingState = {
     overlay: false,
     background: false,
   },
+  permissionsDeferred: false,
 };
+
+export function hasExamStatsScreen(
+  examPreparing: ExamPreparingChoice | null,
+  exam: ExamId | null
+): boolean {
+  return examPreparing !== 'no' && exam !== 'other';
+}
+
+export function isNonSchoolExam(
+  examPreparing: ExamPreparingChoice | null,
+  exam: ExamId | null
+): boolean {
+  return (
+    examPreparing === 'yes' &&
+    (exam === 'neet' || exam === 'jee' || exam === 'upsc' || exam === 'other')
+  );
+}
 
 export const REASON_OPTIONS: readonly ReasonChoice[] = [
   'I get distracted too easily',
@@ -119,6 +168,14 @@ export const DISTRACTION_OPTIONS: ReadonlyArray<{ id: DistractionId; label: stri
   { id: 'texting', label: 'Texting' },
   { id: 'games', label: 'Mobile games' },
   { id: 'notifications', label: 'Notifications' },
+];
+
+export const STUDY_APP_OPTIONS: ReadonlyArray<{ id: StudyAppId; label: string }> = [
+  { id: 'youtube_lectures', label: 'YouTube lectures' },
+  { id: 'pdfs_drive', label: 'PDFs and Drive' },
+  { id: 'telegram', label: 'Telegram groups' },
+  { id: 'test_series', label: 'Test-series apps' },
+  { id: 'none', label: 'None' },
 ];
 
 export const SCREEN_TIME_OPTIONS: ReadonlyArray<{ id: ScreenTimeId; label: string }> = [
@@ -146,19 +203,156 @@ export const PEAK_OPTIONS: ReadonlyArray<{
 
 export const GOAL_STOPS: readonly GoalHours[] = [2, 4, 6, 8] as const;
 
-export const SCHEDULE_OPTIONS: ReadonlyArray<{ id: ScheduleId; label: string }> = [
+export const BASE_HOME_BY_OPTIONS: readonly SchoolHomeById[] = [
+  '3 PM',
+  '4 PM',
+  '5 PM',
+  '6 PM+',
+] as const;
+
+export const NON_SCHOOL_HOME_BY_OPTIONS: readonly HomeById[] = [
+  '3 PM',
+  '4 PM',
+  '5 PM',
+  '6 PM+',
+  'I study at home',
+] as const;
+
+export interface ScheduleSlotOption {
+  id: ScheduleId;
+  label: string;
+}
+
+const STUDY_AT_HOME_SLOTS: readonly ScheduleSlotOption[] = [
   { id: 'morning', label: 'Morning 6 to 8 AM' },
   { id: 'afternoon', label: 'Afternoon 2 to 4 PM' },
   { id: 'evening', label: 'Evening 6 to 8 PM' },
   { id: 'night', label: 'Night 8 to 10 PM' },
 ];
 
-export const HOME_BY_OPTIONS: readonly HomeById[] = [
-  '3 PM',
-  '4 PM',
-  '5 PM',
-  '6 PM+',
-] as const;
+const SLOTS_BY_HOME_TIME: Record<SchoolHomeById, readonly ScheduleSlotOption[]> = {
+  '3 PM': [
+    { id: '4-6', label: '4 to 6 PM' },
+    { id: '6-8', label: '6 to 8 PM' },
+    { id: '8-10', label: '8 to 10 PM' },
+    { id: 'morning', label: 'Morning 6 to 8 AM' },
+  ],
+  '4 PM': [
+    { id: '5-7', label: '5 to 7 PM' },
+    { id: '7-9', label: '7 to 9 PM' },
+    { id: '9-11', label: '9 to 11 PM' },
+    { id: 'morning', label: 'Morning 6 to 8 AM' },
+  ],
+  '5 PM': [
+    { id: '6-8', label: '6 to 8 PM' },
+    { id: '8-10', label: '8 to 10 PM' },
+    { id: 'morning', label: 'Morning 6 to 8 AM' },
+  ],
+  '6 PM+': [
+    { id: '7-9', label: '7 to 9 PM' },
+    { id: '9-11', label: '9 to 11 PM' },
+    { id: 'morning', label: 'Morning 6 to 8 AM' },
+  ],
+};
+
+// Preview list before a return/end time chip is selected (Morning is active; post-home blocks are blurred)
+const UNLOCKED_MORNING_PREVIEW_SLOTS: readonly ScheduleSlotOption[] = [
+  { id: 'morning', label: 'Morning 6 to 8 AM' },
+  { id: '4-6', label: '4 to 6 PM' },
+  { id: '6-8', label: '6 to 8 PM' },
+  { id: '8-10', label: '8 to 10 PM' },
+];
+
+export function getScheduleOptionsForHomeBy(
+  homeBy: HomeById | null
+): readonly ScheduleSlotOption[] {
+  if (homeBy === null) {
+    return UNLOCKED_MORNING_PREVIEW_SLOTS;
+  }
+  if (homeBy === 'I study at home') {
+    return STUDY_AT_HOME_SLOTS;
+  }
+  return SLOTS_BY_HOME_TIME[homeBy];
+}
+
+export const SETTLE_IN_SUGGESTION_COPY =
+  "Starts 1 hour after you're home, so you can settle in.";
+
+/**
+ * Computes the suggested study slot:
+ * - Slots start 1 hour after homeBy in 2-hour blocks ending <= 11 PM, plus Morning 6 to 8 AM.
+ * - First slot by default; the last post-home slot if peak is ONLY lateNight; Morning if peak is ONLY waking.
+ */
+export function getSuggestedSchedule(
+  peak: PeakId[],
+  homeBy: HomeById | null
+): ScheduleId {
+  const onlyWaking = peak.length === 1 && peak[0] === 'waking';
+  const onlyLateNight = peak.length === 1 && peak[0] === 'lateNight';
+
+  if (homeBy === 'I study at home') {
+    if (onlyWaking) return 'morning';
+    if (onlyLateNight) return 'night';
+    if (peak.includes('afterSchool') && !peak.includes('evenings')) {
+      return 'afternoon';
+    }
+    return 'evening';
+  }
+
+  if (homeBy !== null) {
+    if (onlyWaking) {
+      return 'morning';
+    }
+    const postHomeSlots = SLOTS_BY_HOME_TIME[homeBy].filter(
+      (s) => s.id !== 'morning'
+    );
+    if (onlyLateNight) {
+      return postHomeSlots[postHomeSlots.length - 1].id;
+    }
+    return postHomeSlots[0].id;
+  }
+
+  // Fallback before homeBy is picked
+  if (onlyWaking) return 'morning';
+  return '6-8';
+}
+
+export function getScheduleSuggestionCopy(
+  homeBy: HomeById | null,
+  suggestedId: ScheduleId
+): string {
+  if (homeBy === null || homeBy === 'I study at home') {
+    return 'Suggested for your daily focus routine.';
+  }
+  if (suggestedId === 'morning') {
+    return 'Suggested for your morning focus habit.';
+  }
+  return SETTLE_IN_SUGGESTION_COPY;
+}
+
+export function getScheduleDisplayLabel(
+  schedule: ScheduleId | null,
+  homeBy: HomeById | null
+): string {
+  if (!schedule) return '6 to 8 PM';
+  const activeOptions = getScheduleOptionsForHomeBy(homeBy);
+  const hit = activeOptions.find((opt) => opt.id === schedule);
+  if (hit) return hit.label;
+
+  const allKnown: Record<ScheduleId, string> = {
+    '4-6': '4 to 6 PM',
+    '5-7': '5 to 7 PM',
+    '6-8': '6 to 8 PM',
+    '7-9': '7 to 9 PM',
+    '8-10': '8 to 10 PM',
+    '9-11': '9 to 11 PM',
+    morning: 'Morning 6 to 8 AM',
+    afternoon: 'Afternoon 2 to 4 PM',
+    evening: 'Evening 6 to 8 PM',
+    night: 'Night 8 to 10 PM',
+  };
+  return allKnown[schedule] ?? '6 to 8 PM';
+}
 
 export interface InsightEstimate {
   calendarMonths: number;
@@ -218,6 +412,8 @@ export type ScreenId =
   | 'reason'
   | 'pivot'
   | 'exam'
+  | 'exam-stats'
+  | 'study-apps'
   | 'distractions'
   | 'screen-time'
   | 'peak-time'
@@ -241,14 +437,23 @@ export type ScreenId =
 
 /**
  * Computes the active ordered screen sequence based on the student's branch choices:
- * - Screen 5 ('exam') is skipped when examPreparing === 'no'
- * - Screen 10 ('fear-2') is skipped when screenTime === 'under3'
+ * - 'exam' is skipped when examPreparing === 'no'
+ * - 'exam-stats' appears after 'exam' for class10, class11, class12, neet, jee, upsc (skipped for 'other' and no-exam)
+ * - 'study-apps' appears after 'exam-stats' (or directly after 'exam' for 'other') and BEFORE 'distractions'
+ *   only when exam is neet, jee, upsc, or other
+ * - 'fear-2' is skipped when screenTime === 'under3'
  */
 export function getActiveScreens(state: OnboardingState): ScreenId[] {
   const flow: ScreenId[] = ['splash', 'rega-teaser', 'reason', 'pivot'];
 
   if (state.examPreparing !== 'no') {
     flow.push('exam');
+    if (hasExamStatsScreen(state.examPreparing, state.exam)) {
+      flow.push('exam-stats');
+    }
+    if (isNonSchoolExam(state.examPreparing, state.exam)) {
+      flow.push('study-apps');
+    }
   }
 
   flow.push('distractions', 'screen-time', 'peak-time', 'fear-1');
@@ -301,49 +506,6 @@ export function getStudyPhrase(
     return `your ${name} prep`;
   }
   return noPathVariant === 'goals' ? 'your goals' : 'your studies';
-}
-
-/**
- * Suggests a study slot combining when the student gets back from school (homeBy)
- * and their peak mobile usage habits (peak):
- * - Before homeBy is answered, no post-school slot is suggested yet.
- * - Once homeBy is selected, suggests the slot matching their mobile usage pattern
- *   among the hours they are actually home.
- */
-export function getSuggestedSchedule(
-  peak: PeakId[],
-  homeBy: HomeById | null
-): ScheduleId {
-  // Determine feasible post-school slots based on return time
-  if (homeBy === '6 PM+') {
-    if (peak.includes('waking') && !peak.includes('lateNight') && !peak.includes('evenings')) {
-      return 'morning';
-    }
-    return 'night';
-  }
-
-  if (homeBy === '4 PM' || homeBy === '5 PM') {
-    if (peak.includes('lateNight') && !peak.includes('evenings') && !peak.includes('afterSchool')) {
-      return 'night';
-    }
-    if (peak.includes('waking') && peak.length === 1) {
-      return 'morning';
-    }
-    return 'evening';
-  }
-
-  if (homeBy === '3 PM') {
-    if (peak.includes('lateNight') && peak.length === 1) return 'night';
-    if (peak.includes('evenings')) return 'evening';
-    if (peak.includes('waking') && peak.length === 1) return 'morning';
-    return 'afternoon';
-  }
-
-  // Fallback when homeBy is not set
-  const first = peak[0];
-  if (first === 'waking') return 'morning';
-  if (first === 'lateNight') return 'night';
-  return 'evening';
 }
 
 export function formatPeakPhrase(peak: PeakId[]): string | null {

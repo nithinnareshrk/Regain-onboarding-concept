@@ -22,7 +22,7 @@ export function Fear1Screen({ screenTime, onNext }: Fear1ScreenProps) {
 
   useRegaDock({
     visible: true,
-    expression: isUnder3 ? 'determined' : 'concerned',
+    expression: isUnder3 ? 'smile' : 'concerned',
   });
 
   const [progress, setProgress] = useState<number>(prefersReduced ? 1 : 0);

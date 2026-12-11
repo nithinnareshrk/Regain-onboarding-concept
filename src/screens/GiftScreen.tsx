@@ -59,11 +59,7 @@ export function GiftScreen({ studyPhrase, onNext }: GiftScreenProps) {
               </>
             )}
           </h1>
-          <p className="subline">
-            {isOpened
-              ? 'A starter badge, and Day 1 of your streak is already counted.'
-              : 'Tap the gift box to open it'}
-          </p>
+          {!isOpened ? <p className="subline">Tap the gift box to open it</p> : null}
         </div>
 
         <div className="gift-stage">

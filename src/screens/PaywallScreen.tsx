@@ -3,8 +3,9 @@ import { RegainMark } from '../components/RegainMark';
 import { Toast } from '../components/Toast';
 import { useRegaDock } from '../context/RegaDockContext';
 import {
-  SCHEDULE_OPTIONS,
+  getScheduleDisplayLabel,
   getStudyPhrase,
+  isNonSchoolExam,
   type OnboardingState,
 } from '../types/onboarding';
 
@@ -13,10 +14,16 @@ interface PaywallScreenProps {
   onRestart: () => void;
 }
 
-const FEATURES = [
+const DEFAULT_FEATURES = [
   'Automatic app & short-video shields during your study slots',
   'Background focus timer that keeps your streak protected',
   'Calm daily focus tracking with Rega right beside you',
+];
+
+const NON_SCHOOL_FEATURES = [
+  "Blocks videos that aren't study material, so lectures stay open.",
+  'Automatic app & short-video shields during your study slots',
+  'Background focus timer that keeps your streak protected',
 ];
 
 export function PaywallScreen({ answers, onRestart }: PaywallScreenProps) {
@@ -48,9 +55,9 @@ export function PaywallScreen({ answers, onRestart }: PaywallScreenProps) {
     );
   };
 
-  const scheduleLabel =
-    SCHEDULE_OPTIONS.find((s) => s.id === answers.schedule)?.label ??
-    'Evening 6 to 8 PM';
+  const isNonSchool = isNonSchoolExam(answers.examPreparing, answers.exam);
+  const features = isNonSchool ? NON_SCHOOL_FEATURES : DEFAULT_FEATURES;
+  const scheduleLabel = getScheduleDisplayLabel(answers.schedule, answers.homeBy);
   const studyPhrase = getStudyPhrase(answers, 'studies');
   const isSuggestedBySomeone = answers.reason === 'Someone suggested it';
 
@@ -73,8 +80,8 @@ export function PaywallScreen({ answers, onRestart }: PaywallScreenProps) {
             </p>
           </div>
 
-          <ul className="paywall-features" style={{ marginTop: 16 }}>
-            {FEATURES.map((feature) => (
+          <ul className="paywall-features" style={{ marginTop: 12 }}>
+            {features.map((feature) => (
               <li key={feature} className="paywall-feature-item">
                 <span className="paywall-feature-check" aria-hidden="true">
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
@@ -111,7 +118,7 @@ export function PaywallScreen({ answers, onRestart }: PaywallScreenProps) {
             </span>
           </button>
 
-          <div className="paywall-summary-note" style={{ marginTop: 16 }}>
+          <div className="paywall-summary-note" style={{ marginTop: 12 }}>
             <span className="paywall-plan-dot" aria-hidden="true" />
             <span>
               Plan ready for <strong>{studyPhrase}</strong> •{' '}

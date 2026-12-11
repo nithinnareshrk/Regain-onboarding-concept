@@ -5,7 +5,9 @@ import type { PermissionsState } from '../types/onboarding';
 
 interface PermissionsScreenProps {
   permissions: PermissionsState;
+  deferred: boolean;
   onTogglePermission: (key: keyof PermissionsState) => void;
+  onDeferPermissions: () => void;
   onNext: () => void;
 }
 
@@ -33,13 +35,17 @@ const PERMISSION_ITEMS: Array<{
 
 export function PermissionsScreen({
   permissions,
+  deferred,
   onTogglePermission,
+  onDeferPermissions,
   onNext,
 }: PermissionsScreenProps) {
   const prefersReduced = useReducedMotion();
   const [whyOpen, setWhyOpen] = useState(false);
 
-  const allAllowed = permissions.usage && permissions.overlay && permissions.background;
+  const allAllowed =
+    permissions.usage && permissions.overlay && permissions.background;
+  const canContinue = allAllowed || deferred;
 
   useRegaDock({
     visible: true,
@@ -163,13 +169,31 @@ export function PermissionsScreen({
             ) : null}
           </AnimatePresence>
         </div>
+
+        {!allAllowed ? (
+          <div className="perm-defer-area" aria-live="polite">
+            {!deferred ? (
+              <button
+                type="button"
+                className="perm-not-now-btn"
+                onClick={onDeferPermissions}
+              >
+                Not now
+              </button>
+            ) : (
+              <p className="perm-fallback-line" role="status">
+                You can turn this on later in Settings
+              </p>
+            )}
+          </div>
+        ) : null}
       </div>
 
       <div className="screen-footer">
         <button
           type="button"
           className="btn-primary"
-          disabled={!allAllowed}
+          disabled={!canContinue}
           onClick={onNext}
         >
           Continue

@@ -7,6 +7,7 @@ import { ComfortScreen } from './screens/ComfortScreen';
 import { DemoScreen } from './screens/DemoScreen';
 import { DistractionsScreen } from './screens/DistractionsScreen';
 import { ExamScreen } from './screens/ExamScreen';
+import { ExamStatsScreen } from './screens/ExamStatsScreen';
 import { Fear1Screen } from './screens/Fear1Screen';
 import { Fear2Screen } from './screens/Fear2Screen';
 import { Fear3Screen } from './screens/Fear3Screen';
@@ -27,12 +28,14 @@ import { ReliefScreen } from './screens/ReliefScreen';
 import { ScheduleScreen } from './screens/ScheduleScreen';
 import { ScreenTimeScreen } from './screens/ScreenTimeScreen';
 import { SplashScreen } from './screens/SplashScreen';
+import { StudyAppsScreen } from './screens/StudyAppsScreen';
 import { YourMonthScreen } from './screens/YourMonthScreen';
 import {
   INITIAL_ONBOARDING_STATE,
   getActiveScreens,
   getStudyPhrase,
   getSuggestedSchedule,
+  isNonSchoolExam,
   type DistractionId,
   type ExamId,
   type ExamPreparingChoice,
@@ -45,6 +48,7 @@ import {
   type ScheduleId,
   type ScreenId,
   type ScreenTimeId,
+  type StudyAppId,
 } from './types/onboarding';
 import { audioManager } from './utils/audioManager';
 import { resetReactionHistory } from './utils/reactions';
@@ -58,12 +62,14 @@ export function App() {
   const [direction, setDirection] = useState<1 | -1>(1);
   const [reliefShieldActivated, setReliefShieldActivated] = useState(false);
   const [muted, setMuted] = useState<boolean>(() => audioManager.isMuted());
+  const [noteDismissed, setNoteDismissed] = useState(false);
 
   useEffect(() => {
     return audioManager.subscribe(setMuted);
   }, []);
 
   const activeScreens = useMemo(() => getActiveScreens(answers), [answers]);
+  const isNonSchool = isNonSchoolExam(answers.examPreparing, answers.exam);
 
   // Ensure currentScreenId is always valid even if a branch toggles
   const currentIndex = useMemo(() => {
@@ -112,21 +118,38 @@ export function App() {
   }, []);
 
   const handleSelectExamPreparing = useCallback((choice: ExamPreparingChoice) => {
-    setAnswers((prev) => ({
-      ...prev,
-      examPreparing: choice,
-      exam: choice === 'no' ? null : prev.exam,
-      customExamLabel: choice === 'no' ? null : prev.customExamLabel,
-    }));
+    setAnswers((prev) => {
+      const nextHomeBy =
+        choice === 'no' && prev.homeBy === 'I study at home' ? null : prev.homeBy;
+      const nextSchedule =
+        choice === 'no' && prev.homeBy === 'I study at home' ? null : prev.schedule;
+      return {
+        ...prev,
+        examPreparing: choice,
+        exam: choice === 'no' ? null : prev.exam,
+        customExamLabel: choice === 'no' ? null : prev.customExamLabel,
+        studyApps: choice === 'no' ? [] : prev.studyApps,
+        homeBy: nextHomeBy,
+        schedule: nextSchedule,
+      };
+    });
   }, []);
 
   const handleSelectExam = useCallback(
     (exam: ExamId, customLabel: string | null = null) => {
-      setAnswers((prev) => ({
-        ...prev,
-        exam,
-        customExamLabel: customLabel,
-      }));
+      setAnswers((prev) => {
+        const nextIsNonSchool = isNonSchoolExam(prev.examPreparing, exam);
+        const resetStudyAtHome =
+          !nextIsNonSchool && prev.homeBy === 'I study at home';
+        return {
+          ...prev,
+          exam,
+          customExamLabel: customLabel,
+          studyApps: nextIsNonSchool ? prev.studyApps : [],
+          homeBy: resetStudyAtHome ? null : prev.homeBy,
+          schedule: resetStudyAtHome ? null : prev.schedule,
+        };
+      });
     },
     []
   );
@@ -139,6 +162,43 @@ export function App() {
         : [...prev.distractions, item];
       return { ...prev, distractions };
     });
+  }, []);
+
+  const handleToggleStudyApp = useCallback((app: StudyAppId) => {
+    setAnswers((prev) => {
+      if (app === 'none') {
+        const next = prev.studyApps.includes('none')
+          ? []
+          : (['none'] as StudyAppId[]);
+        return { ...prev, studyApps: next };
+      }
+      const withoutNone = prev.studyApps.filter((a) => a !== 'none');
+      const exists = withoutNone.includes(app);
+      const studyApps = exists
+        ? withoutNone.filter((a) => a !== app)
+        : [...withoutNone, app];
+      return { ...prev, studyApps };
+    });
+  }, []);
+
+  const handleMarkStudyAppsProShown = useCallback(() => {
+    setAnswers((prev) => ({
+      ...prev,
+      proLinesShown: {
+        ...prev.proLinesShown,
+        studyAppsYouTube: true,
+      },
+    }));
+  }, []);
+
+  const handleMarkDistractionsProShown = useCallback(() => {
+    setAnswers((prev) => ({
+      ...prev,
+      proLinesShown: {
+        ...prev.proLinesShown,
+        distractionsYouTube: true,
+      },
+    }));
   }, []);
 
   const handleSelectScreenTime = useCallback((screenTime: ScreenTimeId) => {
@@ -203,9 +263,17 @@ export function App() {
     }));
   }, []);
 
+  const handleDeferPermissions = useCallback(() => {
+    setAnswers((prev) => ({
+      ...prev,
+      permissionsDeferred: true,
+    }));
+  }, []);
+
   const backdropVariant: BackdropVariant = (() => {
     if (currentScreenId === 'splash') return 'splash';
     if (
+      currentScreenId === 'exam-stats' ||
       (currentScreenId === 'fear-1' && answers.screenTime !== 'under3') ||
       currentScreenId === 'fear-2' ||
       currentScreenId === 'fear-3'
@@ -253,8 +321,19 @@ export function App() {
         return (
           <ExamScreen
             selectedExam={answers.exam}
-            customExamLabel={answers.customExamLabel}
             onSelectExam={handleSelectExam}
+            onNext={goNext}
+          />
+        );
+      case 'exam-stats':
+        return <ExamStatsScreen exam={answers.exam} onNext={goNext} />;
+      case 'study-apps':
+        return (
+          <StudyAppsScreen
+            selectedStudyApps={answers.studyApps}
+            proLineAlreadyShown={answers.proLinesShown.studyAppsYouTube}
+            onToggleStudyApp={handleToggleStudyApp}
+            onMarkProLineShown={handleMarkStudyAppsProShown}
             onNext={goNext}
           />
         );
@@ -262,7 +341,10 @@ export function App() {
         return (
           <DistractionsScreen
             selectedDistractions={answers.distractions}
+            studyApps={answers.studyApps}
+            proLineAlreadyShown={answers.proLinesShown.distractionsYouTube}
             onToggleDistraction={handleToggleDistraction}
+            onMarkProLineShown={handleMarkDistractionsProShown}
             onNext={goNext}
           />
         );
@@ -309,7 +391,12 @@ export function App() {
         return <HowRegaHelpsScreen onNext={goNext} />;
       case 'lock-apps':
         return (
-          <LockAppsScreen distractions={answers.distractions} onNext={goNext} />
+          <LockAppsScreen
+            distractions={answers.distractions}
+            studyApps={answers.studyApps}
+            isNonSchool={isNonSchool}
+            onNext={goNext}
+          />
         );
       case 'relief':
         return (
@@ -334,6 +421,7 @@ export function App() {
             selectedSchedule={answers.schedule}
             suggestedSchedule={suggestedSchedule}
             homeBy={answers.homeBy}
+            isNonSchool={isNonSchool}
             onSelectSchedule={handleSelectSchedule}
             onSelectHomeBy={handleSelectHomeBy}
             onNext={goNext}
@@ -353,7 +441,9 @@ export function App() {
         return (
           <PermissionsScreen
             permissions={answers.permissions}
+            deferred={answers.permissionsDeferred}
             onTogglePermission={handleTogglePermission}
+            onDeferPermissions={handleDeferPermissions}
             onNext={goNext}
           />
         );
@@ -460,6 +550,24 @@ export function App() {
             {/* Single persistent Rega circle locked right above the Continue button */}
             <AnchoredRegaDock />
           </main>
+
+          {!noteDismissed ? (
+            <aside
+              className="prototype-floating-note"
+              aria-label="Prototype audio and haptics notice"
+            >
+              <span className="prototype-floating-note-dot" aria-hidden="true" />
+              <span>Voice and vibration are not added in this prototype.</span>
+              <button
+                type="button"
+                className="prototype-floating-note-close"
+                onClick={() => setNoteDismissed(true)}
+                aria-label="Dismiss note"
+              >
+                ×
+              </button>
+            </aside>
+          ) : null}
         </div>
       </RegaDockProvider>
     </MotionConfig>

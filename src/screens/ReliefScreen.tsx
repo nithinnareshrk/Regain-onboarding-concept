@@ -14,8 +14,8 @@ interface ReliefScreenProps {
 
 const HOLD_DURATION_MS = 1000;
 const DRAIN_DURATION_MS = 200;
-const BUTTON_SIZE = 104;
-const RING_RADIUS = 46;
+const BUTTON_SIZE = 96;
+const RING_RADIUS = 42;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function ReliefScreen({
@@ -203,8 +203,8 @@ export function ReliefScreen({
             holdProgress={holdProgress}
             waveStartTime={waveStartTime}
             instantActivation={Boolean(prefersReduced)}
-            width={194}
-            height={204}
+            width={252}
+            height={265}
           />
         </motion.div>
 
@@ -245,12 +245,12 @@ export function ReliefScreen({
             >
               <svg
                 className="shield-ring-120-svg"
-                viewBox="0 0 104 104"
+                viewBox="0 0 96 96"
                 aria-hidden="true"
               >
                 <circle
-                  cx="52"
-                  cy="52"
+                  cx="48"
+                  cy="48"
                   r={RING_RADIUS}
                   fill="none"
                   stroke="rgba(255, 255, 255, 0.2)"
@@ -258,8 +258,8 @@ export function ReliefScreen({
                 />
                 <circle
                   ref={ringCircleRef}
-                  cx="52"
-                  cy="52"
+                  cx="48"
+                  cy="48"
                   r={RING_RADIUS}
                   fill="none"
                   stroke="#7ED957"
@@ -274,7 +274,7 @@ export function ReliefScreen({
 
               <span
                 className="shield-hold-120-core"
-                style={{ width: 70, height: 70 }}
+                style={{ width: 64, height: 64 }}
                 aria-hidden="true"
               >
                 <svg

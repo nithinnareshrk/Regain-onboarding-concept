@@ -123,12 +123,15 @@ preloadAllRegaImages();
 const MAX_TILT_DEG = 3.5;
 
 export function RegaAvatar({
-  expression,
+  expression: requestedExpression,
   size = 76,
   gestureSeq = 0,
   gestureMode = 'nod',
   className = '',
 }: RegaAvatarProps) {
+  // Use "determined" only when rendered at 120px or larger; fall back to "smile" at smaller sizes
+  const expression: RegaBaseExpression =
+    requestedExpression === 'determined' && size < 120 ? 'smile' : requestedExpression;
   const prefersReduced = useReducedMotion();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const reactionControls = useAnimationControls();
